@@ -72,7 +72,7 @@ const SCRIPT_FONTS: Record<Lang, FontSpec | null> = {
 };
 
 /** Indic scripts stack vowel signs above and below the line, so they need more leading. */
-const LINE_HEIGHT: Record<Lang, number> = { en: 1.42, te: 1.55, hi: 1.5, ta: 1.55 };
+const LINE_HEIGHT: Record<Lang, number> = { en: 1.42, te: 1.55, hi: 1.5, ta: 1.47 };
 
 /** Multiplier for long prose blocks. Tamil text runs ~25% longer than English at the same size. */
 const PROSE_SCALE: Record<Lang, number> = { en: 1, te: 1, hi: 1, ta: 0.88 };

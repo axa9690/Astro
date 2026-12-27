@@ -25,10 +25,11 @@ import {
 } from '../types/report';
 import rashiPhalaTable from '../data/rashi-phala-2027.json' with { type: 'json' };
 import {
-  AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, MONTH_NOTE, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
-  SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3, type Row,
+  AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
+  SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3,
 } from './content';
 import { dashaForYear } from './dasha';
+import { areaNarrative, deepDive, monthNotes, yearFacts, type FactsInput } from './facts';
 import {
   lagnaLongitude, lahiriAyanamsa, positionOf, signIngresses, timezoneLabel, tzOffsetMs, zonedToUtc,
 } from './ephemeris';
@@ -207,11 +208,13 @@ function festivalDates(timeZoneRef = 'Asia/Kolkata'): AuspiciousDate[] {
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function personalize(a: QuizAnswers): Personalization {
+function personalize(a: QuizAnswers, facts: FactsInput): Personalization {
+  const focus = a.focus ? (AREA_CATEGORY[a.focus] ?? null) : null;
   return {
-    focus: a.focus ? (AREA_CATEGORY[a.focus] ?? null) : null,
+    focus,
     second: a.second ? (AREA_CATEGORY[a.second] ?? null) : null,
     keyMonth: a.keyMonth ?? null,
+    ...(focus ? { deepDive: deepDive(focus, a.decision, facts) } : {}),
   };
 }
 
@@ -303,10 +306,28 @@ export function buildReport(input: PersonInput): ReportData {
 
   const overall = yearRating(cats.flatMap((c) => predictions[c].monthly));
 
-  const monthThemes: LocalizedText[] = Array.from({ length: 12 }, (_, m) => {
-    const avg = Math.min(5, Math.max(1, Math.round(cats.reduce((s, c) => s + predictions[c].monthly[m]!, 0) / cats.length))) as 1 | 2 | 3 | 4 | 5;
-    return all((l) => MONTH_NOTE[avg][LANGS.indexOf(l)] as string);
-  });
+  // ── Planetary facts: cause, effect, timing ──
+  const festivals = festivalDates();
+  const factsInput: FactsInput = {
+    year: REPORT_YEAR,
+    natal,
+    saturn: sat.segments,
+    jupiter: jup.segments,
+    nodes,
+    dasha,
+    dashaAt,
+    predictions,
+    festivals,
+    sunIngress: signIngresses('sun', new Date(Date.UTC(REPORT_YEAR, 0, 1)), new Date(Date.UTC(REPORT_YEAR, 11, 31))).map((i) => ({
+      date: isoDay(localDay(i.at, 'Asia/Kolkata')),
+      sign: signKeyAt(i.toSign),
+    })),
+  };
+  for (const cat of cats) {
+    const n = areaNarrative(cat, factsInput);
+    Object.assign(predictions[cat], { why: n.why, control: n.control, relief: n.relief });
+  }
+  const monthThemes: LocalizedText[] = monthNotes(factsInput);
 
   // ── Remedies ──
   const natalSignOf = (p: PlanetKey): number => Math.floor(planets.find((x) => x.planet === p)!.longitude / 30);
@@ -330,7 +351,6 @@ export function buildReport(input: PersonInput): ReportData {
   };
 
   // ── Year info ──
-  const festivals = festivalDates();
   const ugadi = festivals.find((d) => d.label.en.startsWith('Ugadi'));
   const ugadiDate = ugadi?.date ?? `${REPORT_YEAR}-04-07`;
   const rajaPlanets: PlanetKey[] = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
@@ -339,7 +359,7 @@ export function buildReport(input: PersonInput): ReportData {
   const real = table[SIGN_KEYS[moonSign]!];
   const rashiPhala: RashiPhala = real
     ? { ...real, isPlaceholder: false }
-    : { aayam: 8, vyayam: 11, rajapujyam: 4, avamanam: 3, isPlaceholder: true };
+    : { aadayam: 8, vyayam: 11, rajapujyam: 4, avamanam: 3, isPlaceholder: true };
 
   return {
     meta: {
@@ -381,6 +401,7 @@ export function buildReport(input: PersonInput): ReportData {
     remedies,
     lucky,
     auspiciousDates: festivals,
-    ...(input.answers ? { personal: personalize(input.answers) } : {}),
+    facts: yearFacts(factsInput),
+    ...(input.answers ? { personal: personalize(input.answers, factsInput) } : {}),
   };
 }

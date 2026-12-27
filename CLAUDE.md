@@ -16,7 +16,7 @@ Node 20+, TypeScript (strict), `tsx` to run, Playwright Chromium for HTML→PDF,
 - `src/fonts.ts` — font CSS (embedded base64 by default, Google Fonts link optional).
 - `src/templates/report.html` — the 7-page A4 template (gold frame, corner ornament symbol). Shared pieces live in `src/templates/partials/` (`frame`, `head`, `foot`), auto-registered by the generator.
 - `src/generate-pdf.ts` — CLI + `generateReportPdf()` API.
-- `src/engine/` — person details → `ReportData`: `ephemeris.ts` (astronomy-engine, Lahiri, lagna, ingresses, timezones), `panchang.ts`, `dasha.ts`, `predict.ts` (monthly ratings), `content.ts` + `lore.ts` + `names.ts` (4-language text), `build-report.ts` (`buildReport(PersonInput)`).
+- `src/engine/` — person details → `ReportData`: `ephemeris.ts` (astronomy-engine, Lahiri, lagna, ingresses, timezones), `panchang.ts`, `dasha.ts`, `predict.ts` (monthly ratings), `content.ts` + `lore.ts` + `names.ts` (4-language text), `facts.ts` + `content-facts.ts` (planetary cause/effect/timing lines, month notes, deep dive; all computed from the chart), `places.ts` (offline city search for `/api/places?q=`), `build-report.ts` (`buildReport(PersonInput)`).
 - `src/server/` — outer layer: `index.ts` (http server) + `form.html` (plain intake form, served at `/classic`).
 - `src/site/` — the website: static vanilla JS (`index.html`, `site.css`, `site.js`, `questions.json`, `fonts/`), no build step. One question per screen, adaptive flow (`computeFlow` in `site.js`), last step = birth details form. Served by the server from an allow-list of files; `/` is the site.
 
@@ -48,12 +48,12 @@ Strict TS, no `any`, small pure functions, no globals. Validate input at the edg
 `npm run setup` installs Playwright's Chromium. To use another binary set `CHROMIUM_PATH` (and optionally `CHROMIUM_ARGS`, space separated, e.g. `--no-sandbox` inside containers).
 
 ## Page plan (7 pages)
-1 blessing + cover + birth profile/chart + Subha Suchanalu & Vaaralu · 2 birth panchangam, planets, Rashi Phala · 3 transits + 12-month heat strip · 4 career, finances · 5 health, relationships · 6 love (21+ only) + month-by-month notes · 7 auspicious dates, remedies (always last), disclaimer.
+1 blessing + cover + birth profile/chart + Subha Suchanalu & Vaaralu · 2 birth panchangam, planets, Rashi Phala · 3 Saturn+Jupiter timeline (period, houses from Moon, combined effect), Rahu/Ketu/dasha, 12-month heat strip + how to read the scores · 4 career, finances · 5 health, relationships, love (21+ only) · 6 month-by-month notes (each with its own Saturn/Jupiter state, Sun sign change, festival) · 7 deep dive for the quiz's primary concern (if answered), auspicious dates, remedies (always last), disclaimer.
 
 ## Content rules
 - Blessing (ॐ, गुरुभ्यो नमः, Lalitha slokam, 2 lines) is fixed Devanagari for every language, set in `i18n.ts` (`BLESSING`). Never translate or alter it.
 - Love/intimacy section is shown only if the person is 21+ (`ADULT_AGE` in `astro.ts`). Under 21 it is omitted and the page count stays 7. Test with `--as-of=YYYY-MM-DD`. Keep the tone tasteful, non-explicit.
-- Rashi Phala (Aayam/Vyayam/Raja Pujyam/Avamanam) values are PLACEHOLDERS (`isPlaceholder: true`) until real Ugadi Panchangam figures are supplied.
+- Rashi Phala (Aadayam/Vyayam/Raja Pujyam/Avamanam) values are PLACEHOLDERS (`isPlaceholder: true`) until real Ugadi Panchangam figures are supplied.
 - Each outlook category has `monthly` ratings (12 values, 1–5); best months = rated 4+.
 
 ## Using it as a module
@@ -75,3 +75,14 @@ Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data
 - Festival dates use tithi at a fixed Hyderabad reference (sunrise/midday/evening/night per festival); verify against a printed Panchangam before shipping.
 - Rashi Phala stays a flagged placeholder until `src/data/rashi-phala-2027.json` is filled with real Ugadi Panchangam values (one entry per Moon sign).
 - Person names and places are printed as typed in every language (no transliteration yet).
+
+## Predictions: cause, effect, timing (pages 3-7)
+- Every outlook card prints one planetary line (position + combined effect + exact dates), the cause of its own houses (Rahu/Ketu, Mars, dasha lord) when it agrees with the rating, `When it eases` (the ingress or antardasha date that lifts the score, computed by comparing two month samples), and `Within your control`. Only claims the engine can compute are printed; if the hard stretch runs to year end the text says so and does not promise relief.
+- Houses are counted from the Moon sign (Saturn/Jupiter/Sun gochara) or lagna (Rahu/Ketu); the section headings say which. Short form "house N" keeps Tamil/Telugu inside the page.
+- `scoreAt()` in `predict.ts` returns the score plus language-neutral `Reason[]`; `facts.ts` turns reasons into sentences. Ratings are unchanged by wording. Scores print strictly as `N/5` (integer); rating dots are one inline SVG.
+- Month notes are built from facts (slow-planet state or its end date, Sun Sankranti and its house, area to go gently with, relief month, festival). No fixed per-rating sentences.
+- Deep dive (`personal.deepDive`, page 7) is created only when the quiz answered a primary concern; the quiz decision id picks the action step. Under 21 it is never shown for love.
+- A hand-written mock (`mock-chart.json`) is now generated from the engine for the sample person; regenerate it with the same call if the report shape changes.
+
+## City search
+`GET /api/places?q=` (own limit 240/min per address) searches an offline index of ~197k places (country-state-city + all-the-cities + cities.json + `src/data/places-extra.json`), built at server start (~5 s, ~460 MB). Results carry `placeName` (<= 36 chars), latitude, longitude and IANA time zone (tz-lookup); the website fills the form from them. Villages missing from the index use the manual coordinates fields. Add missing towns to `places-extra.json`.

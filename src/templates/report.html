@@ -287,30 +287,11 @@ td.num, th.num { text-align: center; }
 .bar.warn { --bar: #B5301F; }
 
 /* ───────────── Page 3 ───────────── */
-.transit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-.transit h3 {
-  display: flex;
-  align-items: center;
-  gap: 2mm;
-  font-size: 10pt;
-  font-weight: 700;
-  color: var(--indigo-700);
-  margin-bottom: 1.6mm;
-}
-.transit td { font-size: 8.2pt; padding: 0.6mm 1.2mm; }
-.transit td:first-child { white-space: nowrap; }
-.transit th { font-size: 7.2pt; padding: 1mm 1.2mm; }
-.effect { margin-top: 2mm; font-size: calc(8.2pt * var(--ps)); }
-
-.nodes {
-  margin-top: 2.4mm;
-  background: var(--indigo-100);
-  border-radius: 1.5mm;
-  padding: 1.8mm 3.5mm;
-  font-size: 8.5pt;
-  font-weight: 600;
-  color: var(--indigo-900);
-}
+.timeline table { width: 100%; border-collapse: collapse; margin-top: 1.6mm; }
+.timeline th { font-size: 7.2pt; padding: 1mm 1.4mm; text-align: left; }
+.timeline td { font-size: calc(8pt * var(--ps)); padding: 1mm 1.4mm; vertical-align: top; border-top: 0.2mm solid var(--line); }
+.timeline td.nw { white-space: nowrap; }
+.nodes-dasha p { font-size: calc(8.3pt * var(--ps)); margin-top: 1.2mm; }
 
 .strip { display: grid; grid-template-columns: 30mm repeat(12, 1fr); gap: 0.9mm; align-items: center; }
 .strip .mh { text-align: center; font-size: 7pt; color: var(--muted); line-height: 1.2; }
@@ -321,26 +302,43 @@ td.num, th.num { text-align: center; }
 .legend .lt { margin: 0 1.4mm; }
 
 /* ───────────── Category cards (pages 4–6) ───────────── */
-.outlook { border-top: 1.2mm solid var(--accent); display: flex; flex-direction: column; padding: 3.6mm 5mm 4mm; }
+.outlook { border-top: 1.2mm solid var(--accent); display: flex; flex-direction: column; padding: 2.8mm 4.6mm 3mm; }
 .outlook-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.2mm; gap: 4mm; }
 .outlook-head h2 { font-size: 13pt; font-weight: 700; color: var(--accent); }
 .adults { font-size: 7.4pt; color: var(--muted); font-weight: 400; margin-top: 0.4mm; }
 .rating { display: flex; align-items: center; gap: 1mm; flex: none; }
 .rating .txt { font-size: 7.6pt; color: var(--muted); margin-right: 1mm; }
-.dot {
-  display: inline-block;
-  width: 2.5mm;
-  height: 2.5mm;
-  border-radius: 50%;
-  border: 0.3mm solid var(--accent);
-}
-.dot.on { background: var(--accent); }
 .outlook .summary { font-size: calc(9pt * var(--ps)); }
 .points { margin-top: 3mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
 .pt { background: var(--paper); border-radius: 1.8mm; border-left: 0.9mm solid var(--accent); padding: 2.2mm 3.2mm 2.6mm; }
 .pt h4 { font-size: calc(9pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
 .pt p { font-size: calc(8.5pt * var(--ps)); }
-.outlook .meta { margin-top: 3mm; display: flex; flex-direction: column; gap: 1.8mm; }
+.dots { display: block; flex: none; }
+.why { margin-top: 2mm; }
+.why h4 { font-size: calc(8.6pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
+.deep h4 { font-size: calc(8.6pt * var(--ps)); font-weight: 700; color: #7A5A06; margin: 1.6mm 0 0.8mm; }
+.why ul { list-style: none; }
+.why li { font-size: calc(7.9pt * var(--ps)); padding-left: 3mm; position: relative; margin-bottom: 0.9mm; }
+.why li::before { content: ""; position: absolute; left: 0.2mm; top: 1.9mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: var(--accent); }
+.outlook .line { font-size: calc(7.9pt * var(--ps)); }
+.outlook .line b { color: var(--accent); margin-right: 1.6mm; }
+.deep { border: 0.4mm solid #B8860B; background: #FFFBEF; }
+.deep h2 { color: #7A5A06; margin-bottom: 1mm; }
+.deep-tl { list-style: none; margin-bottom: 1.4mm; }
+.deep-tl li { font-size: calc(8.2pt * var(--ps)); padding-left: 3mm; position: relative; margin-bottom: 0.7mm; }
+.deep-tl li::before { content: ""; position: absolute; left: 0.2mm; top: 1.9mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: #B8860B; }
+.deep p { font-size: calc(8.4pt * var(--ps)); }
+.deep .deep-q { font-weight: 700; color: var(--indigo-900); }
+.deep p b, .deep .deep-when b { color: #7A5A06; margin-right: 1.6mm; }
+.deep .deep-a { margin-top: 0.8mm; }
+.deep-when { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 1.8mm 0 2mm; }
+.deep-when > div { background: #fff; border-radius: 1.6mm; padding: 1.6mm 2.4mm; border-left: 0.9mm solid #6DB584; }
+.deep-when > .pause { border-left-color: #E3A66E; }
+.deep-when b { font-size: calc(8.2pt * var(--ps)); display: block; margin-bottom: 0.4mm; }
+.deep ol { padding-left: 4.4mm; }
+.deep li { font-size: calc(8.3pt * var(--ps)); margin-bottom: 0.9mm; }
+
+.outlook .meta { margin-top: 1.8mm; display: flex; flex-direction: column; gap: 1.2mm; }
 .months { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2mm; }
 .months .lbl { font-size: 7.8pt; color: var(--muted); margin-right: 1mm; }
 .month {
@@ -354,15 +352,17 @@ td.num, th.num { text-align: center; }
 .caution {
   border-left: 0.9mm solid var(--accent);
   padding-left: 2.4mm;
-  font-size: calc(8.3pt * var(--ps));
+  font-size: calc(7.9pt * var(--ps));
 }
 .caution b { color: var(--accent); font-weight: 700; margin-right: 1mm; }
 
 /* ───────────── Page 6: month notes ───────────── */
-.notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6mm; }
-.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--mc); border-radius: 1.6mm; padding: 1.8mm 2.8mm 2.2mm; }
-.mnote h5 { font-size: 8.8pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.4mm; }
-.mnote p { font-size: calc(7.9pt * var(--ps)); }
+.notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5mm 2.4mm; }
+.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--mc); border-radius: 1.6mm; padding: 1mm 2.6mm 1.2mm; }
+.mnote h5 { font-size: 8.4pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.2mm; }
+.mnote p { font-size: calc(7.7pt * var(--ps)); }
+.mnote .hl { font-weight: 700; }
+.mnote .sc { font-weight: 600; color: var(--muted); font-size: 7.6pt; margin-left: 1.4mm; }
 .foryou { display: inline-block; vertical-align: 2pt; margin-left: 2mm; padding: 0.3mm 2.2mm; border-radius: 3mm; background: var(--accent); color: #fff; font-size: 7pt; font-weight: 700; letter-spacing: 0.02em; }
 .strip .cell.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
 .strip .mh.key { font-weight: 700; color: #B8860B; }
@@ -375,7 +375,8 @@ td.num, th.num { text-align: center; }
 .mnote.r5 { --mc: #6DB584; }
 
 /* ───────────── Page 7 ───────────── */
-.dates td { font-size: 8.6pt; }
+.dates-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; align-items: start; }
+.dates td { font-size: 8.3pt; }
 .dates td.d { font-weight: 700; color: var(--indigo-700); white-space: nowrap; }
 .dates td.w { color: var(--muted); white-space: nowrap; }
 
@@ -565,38 +566,25 @@ td.num, th.num { text-align: center; }
   {{> frame}}
   {{> head}}
 
-  <section>
-    <h2 class="section-title">{{labels.transitOverview}}</h2>
-    <div class="transit-grid">
-      {{#each transits}}
-      <article class="card transit">
-        <h3><span class="chip" style="background:{{color}}">{{chip}}</span>{{name}}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>{{../labels.thPeriod}}</th>
-              <th>{{../labels.thSign}}</th>
-              <th class="num">{{../labels.fromLagna}}</th>
-              <th class="num">{{../labels.fromMoon}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{#each rows}}
-            <tr>
-              <td>{{period}}</td>
-              <td>{{sign}}</td>
-              <td class="num">{{houseLagna}}</td>
-              <td class="num">{{houseMoon}}</td>
-            </tr>
-            {{/each}}
-          </tbody>
-        </table>
-        <p class="effect">{{effect}}</p>
-      </article>
-      {{/each}}
-    </div>
-    <div class="nodes">{{nodesLine}}</div>
+  <section class="card timeline">
+    <h2>{{labels.timelineTitle}}</h2>
+    <table>
+      <thead>
+        <tr><th>{{labels.colPeriod}}</th><th>{{labels.colSaturn}}</th><th>{{labels.colJupiter}}</th><th>{{labels.colEffect}}</th></tr>
+      </thead>
+      <tbody>
+        {{#each timeline}}
+        <tr><td class="nw">{{period}}</td><td class="nw">{{saturn}}</td><td class="nw">{{jupiter}}</td><td>{{effect}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
     <p class="note">{{labels.transitNote}}</p>
+  </section>
+
+  <section class="card nodes-dasha">
+    <h2>{{labels.nodesDashaTitle}}</h2>
+    <p>{{nodesDasha.nodes}}</p>
+    <p>{{nodesDasha.dasha}}</p>
   </section>
 
   <section class="card">
@@ -615,6 +603,7 @@ td.num, th.num { text-align: center; }
       {{#each strip.legend}}<span class="cell" style="background:{{color}}">{{n}}</span>{{/each}}
       <span class="lt">{{labels.legendHigh}}</span>
     </div>
+    <p class="note">{{labels.scoreNote}}</p>
   </section>
 
   {{> foot n=3}}
@@ -626,18 +615,7 @@ td.num, th.num { text-align: center; }
   {{> head}}
 
   {{#each outlookWork}}
-  <article class="card outlook" style="--accent:{{accent}}">
-    <div class="outlook-head">
-      <h2>{{title}}{{#if forYou}} <span class="foryou">{{forYou}}</span>{{/if}}</h2>
-      <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
-    </div>
-    <p class="summary">{{summary}}</p>
-    <div class="points">{{#each points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
-    <div class="meta">
-      <div class="months"><span class="lbl">{{bestMonthsLabel}}</span>{{#each months}}<span class="month">{{this}}</span>{{/each}}</div>
-      <p class="caution"><b>{{cautionLabel}}</b>{{caution}}</p>
-    </div>
-  </article>
+  {{> outlook}}
   {{/each}}
 
   {{> foot n=4}}
@@ -649,19 +627,11 @@ td.num, th.num { text-align: center; }
   {{> head}}
 
   {{#each outlookLife}}
-  <article class="card outlook" style="--accent:{{accent}}">
-    <div class="outlook-head">
-      <h2>{{title}}{{#if forYou}} <span class="foryou">{{forYou}}</span>{{/if}}</h2>
-      <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
-    </div>
-    <p class="summary">{{summary}}</p>
-    <div class="points">{{#each points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
-    <div class="meta">
-      <div class="months"><span class="lbl">{{bestMonthsLabel}}</span>{{#each months}}<span class="month">{{this}}</span>{{/each}}</div>
-      <p class="caution"><b>{{cautionLabel}}</b>{{caution}}</p>
-    </div>
-  </article>
+  {{> outlook}}
   {{/each}}
+  {{#if love}}
+  {{#with love}}{{> outlook adults=@root.labels.adultsNote}}{{/with}}
+  {{/if}}
 
   {{> foot n=5}}
 </section>
@@ -671,29 +641,11 @@ td.num, th.num { text-align: center; }
   {{> frame}}
   {{> head}}
 
-  {{#if love}}
-  <article class="card outlook" style="--accent:{{love.accent}}">
-    <div class="outlook-head">
-      <div>
-        <h2>{{love.title}}{{#if love.forYou}} <span class="foryou">{{love.forYou}}</span>{{/if}}</h2>
-        <div class="adults">{{labels.adultsNote}}</div>
-      </div>
-      <div class="rating"><span class="txt">{{love.ratingText}}</span>{{#each love.dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
-    </div>
-    <p class="summary">{{love.summary}}</p>
-    <div class="points">{{#each love.points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
-    <div class="meta">
-      <div class="months"><span class="lbl">{{love.bestMonthsLabel}}</span>{{#each love.months}}<span class="month">{{this}}</span>{{/each}}</div>
-      <p class="caution"><b>{{love.cautionLabel}}</b>{{love.caution}}</p>
-    </div>
-  </article>
-  {{/if}}
-
   <section class="card">
     <h2>{{labels.monthNotes}}</h2>
     <div class="notes-grid">
       {{#each monthNotes}}
-      <div class="mnote r{{rating}}{{#if key}} key{{/if}}"><h5>{{month}}</h5><p>{{text}}</p></div>
+      <div class="mnote r{{rating}}{{#if key}} key{{/if}}"><h5>{{month}} <span class="sc">{{score}}</span></h5><p>{{#each parts}}{{#if kind}}<b class="hl hl-{{kind}}">{{text}}</b>{{else}}{{text}}{{/if}}{{/each}}</p></div>
       {{/each}}
     </div>
   </section>
@@ -706,15 +658,21 @@ td.num, th.num { text-align: center; }
   {{> frame}}
   {{> head}}
 
+  {{#if deep}}{{> deepdive deep}}{{/if}}
+
   <section class="card">
     <h2>{{labels.auspiciousDates}}</h2>
-    <table class="dates">
-      <tbody>
-        {{#each auspicious}}
-        <tr><td class="d">{{date}}</td><td class="w">{{weekday}}</td><td>{{label}}</td></tr>
-        {{/each}}
-      </tbody>
-    </table>
+    <div class="dates-cols">
+      {{#each auspicious}}
+      <table class="dates">
+        <tbody>
+          {{#each this}}
+          <tr><td class="d">{{date}}</td><td class="w">{{weekday}}</td><td>{{label}}</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+      {{/each}}
+    </div>
   </section>
 
   <section class="card">

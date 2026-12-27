@@ -128,8 +128,8 @@ export interface YearInfo {
 
 /** The four numbers the Ugadi Panchangam prints for each Moon sign. */
 export interface RashiPhala {
-  /** Aayam: income. */
-  aayam: number;
+  /** Aadayam: income. */
+  aadayam: number;
   /** Vyayam: expenditure. */
   vyayam: number;
   /** Raja Pujyam: honour from those in authority. */
@@ -187,6 +187,41 @@ export interface Prediction {
   caution: LocalizedText;
   /** Exactly 12 ratings, January first. Drives the month strip; months rated 4+ are the "best months". */
   monthly: Rating[];
+  /** Cause, effect and timing: one line per period of the year, each naming the planets involved. */
+  why?: LocalizedText[];
+  /** What the person can do, for this area. */
+  control?: LocalizedText;
+  /** When the hardest stretch eases, and why; or a note that there is no hard stretch. */
+  relief?: LocalizedText;
+}
+
+/** One stretch of 2027 during which Saturn and Jupiter keep the same signs. */
+export interface PeriodFact {
+  from: IsoDate;
+  to: IsoDate;
+  saturn: { sign: SignKey; house: number };
+  jupiter: { sign: SignKey; house: number };
+  /** Combined effect of the two slow planets, in general terms. */
+  effect: LocalizedText;
+}
+
+/** Planet-by-planet facts that explain the ratings (Saturn, Jupiter, the nodes, the dasha). */
+export interface YearFacts {
+  periods: PeriodFact[];
+  nodes: LocalizedText;
+  dasha: LocalizedText;
+}
+
+/** A closer look at the area the person asked about. */
+export interface DeepDive {
+  category: OutlookCategory;
+  /** The area, plus what they said is on their mind when they said it. */
+  question: LocalizedText;
+  answer: LocalizedText;
+  act: LocalizedText;
+  pause: LocalizedText;
+  /** Three practical steps. */
+  steps: LocalizedText[];
 }
 
 export interface Remedy {
@@ -231,6 +266,7 @@ export interface Personalization {
   second: OutlookCategory | null;
   /** 1–12, or null. */
   keyMonth: number | null;
+  deepDive?: DeepDive;
 }
 
 export interface ReportData {
@@ -243,7 +279,9 @@ export interface ReportData {
   transits: Transits2027;
   predictions: Record<OutlookCategory, Prediction>;
   /** Exactly 12 short notes, January first. */
+  /** One note per month. Phrases wrapped as `<<g:text>>`, `<<c:text>>` or `<<i:text>>` are highlights (good news, take care, date or event). */
   monthThemes: LocalizedText[];
+  facts?: YearFacts;
   remedies: Remedy[];
   lucky: LuckyProfile;
   auspiciousDates: AuspiciousDate[];
@@ -296,7 +334,7 @@ export function validateReport(data: ReportData): void {
   }
   if (data.monthThemes.length !== 12) problems.push('monthThemes must have exactly 12 entries');
   const rp = data.year.rashiPhala;
-  for (const [k, v] of Object.entries({ aayam: rp.aayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
+  for (const [k, v] of Object.entries({ aadayam: rp.aadayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
     if (!Number.isFinite(v) || v < 0 || v > 14) problems.push(`year.rashiPhala.${k} must be a number from 0 to 14`);
   }
 

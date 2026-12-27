@@ -93,7 +93,7 @@ function paintBackground() {
 const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null };
 
 const SHORT = { career: 'your career', finances: 'money', love: 'love', health: 'your health', family: 'your family' };
-const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus);
+const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
 
 /** The ordered ids of the questions this person will see, as far as their answers allow. */
 function computeFlow(a) {
@@ -324,7 +324,7 @@ function details() {
   const gender = h('select', { id: 'f-gender', name: 'gender' }, h('option', { value: 'male' }, 'Male'), h('option', { value: 'female' }, 'Female'), h('option', { value: 'other' }, 'Other'));
   const date = h('input', { id: 'f-date', name: 'birthDate', type: 'date', min: '1900-01-01', max: today, required: true });
   const time = h('input', { id: 'f-time', name: 'birthTime', type: 'time', required: true });
-  const place = h('input', { id: 'f-place', name: 'placeName', list: 'places', autocomplete: 'off', maxlength: '36', required: true, placeholder: 'Start typing a city' });
+  const place = h('input', { id: 'f-place', name: 'placeName', autocomplete: 'off', maxlength: '36', required: true, placeholder: 'Start typing your town or city', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'place-list', 'aria-expanded': 'false' });
   const lat = h('input', { id: 'f-lat', name: 'latitude', inputmode: 'decimal', required: true, placeholder: '17.385' });
   const lon = h('input', { id: 'f-lon', name: 'longitude', inputmode: 'decimal', required: true, placeholder: '78.4867' });
   const tz = h('input', { id: 'f-tz', name: 'timeZone', list: 'zones', value: 'Asia/Kolkata', required: true });
@@ -332,32 +332,77 @@ function details() {
   const lang = h('select', { id: 'f-lang', name: 'language' }, h('option', { value: 'en' }, 'English'), h('option', { value: 'te' }, 'Telugu (తెలుగు)'), h('option', { value: 'hi' }, 'Hindi (हिन्दी)'), h('option', { value: 'ta' }, 'Tamil (தமிழ்)'));
   const email = h('input', { id: 'f-email', name: 'email', type: 'email', autocomplete: 'email' });
   const phone = h('input', { id: 'f-phone', name: 'phone', type: 'tel', autocomplete: 'tel' });
-  const places = h('datalist', { id: 'places' }, state.places.map((p) => h('option', { value: p.name })));
   const zones = h('datalist', { id: 'zones' }, (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Kolkata']).map((z) => h('option', { value: z })));
-  const fillFromPlace = () => {
-    const typed = place.value.trim().toLowerCase();
-    if (!typed) return;
-    const exact = state.places.find((p) => p.name.toLowerCase() === typed);
-    const byCity = state.places.filter((p) => p.name.split(',')[0].trim().toLowerCase() === typed);
-    const hit = exact ?? (byCity.length === 1 ? byCity[0] : undefined);
-    if (hit) { lat.value = hit.latitude; lon.value = hit.longitude; tz.value = hit.timeZone; }
+  // City search: type any town or city; pick one to fill in latitude, longitude and time zone.
+  const listbox = h('ul', { class: 'combo', id: 'place-list', role: 'listbox', hidden: true });
+  const placeNote = h('div', { class: 'hint place-note', id: 'place-note', role: 'status', 'aria-live': 'polite' });
+  const adv = h('details', { class: 'adv' });
+  let hits = [], active = -1, seq = 0, timer = 0, autoFilled = false;
+  const closeList = () => { listbox.hidden = true; place.setAttribute('aria-expanded', 'false'); active = -1; place.removeAttribute('aria-activedescendant'); };
+  const setActive = (i) => {
+    active = i;
+    [...listbox.children].forEach((li, n) => li.setAttribute('aria-selected', String(n === i)));
+    if (i >= 0) { place.setAttribute('aria-activedescendant', `place-opt-${i}`); listbox.children[i].scrollIntoView({ block: 'nearest' }); } else place.removeAttribute('aria-activedescendant');
   };
-  place.addEventListener('input', fillFromPlace);
-  place.addEventListener('change', fillFromPlace);
+  const choose = (hit) => {
+    place.value = hit.placeName; lat.value = String(hit.latitude); lon.value = String(hit.longitude); tz.value = hit.timeZone;
+    autoFilled = true; closeList();
+    placeNote.textContent = `${hit.label}: ${Math.abs(hit.latitude).toFixed(2)}\u00b0 ${hit.latitude >= 0 ? 'N' : 'S'}, ${Math.abs(hit.longitude).toFixed(2)}\u00b0 ${hit.longitude >= 0 ? 'E' : 'W'}, time zone ${hit.timeZone}.`;
+  };
+  const render = () => {
+    listbox.replaceChildren(...hits.map((hit, i) => {
+      const li = h('li', { id: `place-opt-${i}`, role: 'option', 'aria-selected': 'false' }, h('span', { class: 'c-main' }, hit.placeName), h('span', { class: 'c-sub' }, hit.label));
+      li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(hit); });
+      return li;
+    }));
+    listbox.hidden = hits.length === 0; place.setAttribute('aria-expanded', String(hits.length > 0)); active = -1;
+  };
+  const search = async (q) => {
+    const mine = ++seq;
+    try {
+      const r = await fetch(`/api/places?q=${encodeURIComponent(q)}`);
+      if (!r.ok) throw new Error('search failed');
+      const found = await r.json();
+      if (mine !== seq) return;
+      hits = Array.isArray(found) ? found : [];
+      render();
+      if (!hits.length) { placeNote.textContent = 'We could not find that place. Try another spelling, or open "Coordinates and time zone" below and enter them yourself.'; adv.open = true; }
+      else placeNote.textContent = '';
+    } catch { if (mine === seq) { closeList(); placeNote.textContent = 'City search is not available right now. Please open "Coordinates and time zone" below and enter them.'; adv.open = true; } }
+  };
+  place.addEventListener('input', () => {
+    if (autoFilled) { lat.value = ''; lon.value = ''; autoFilled = false; placeNote.textContent = ''; }
+    clearTimeout(timer);
+    const q = place.value.trim();
+    if (q.length < 2) { seq++; hits = []; render(); return; }
+    timer = setTimeout(() => search(q), 200);
+  });
+  place.addEventListener('keydown', (e) => {
+    if (listbox.hidden && e.key === 'ArrowDown' && hits.length) { render(); setActive(0); e.preventDefault(); return; }
+    if (listbox.hidden) return;
+    if (e.key === 'ArrowDown') { setActive((active + 1) % hits.length); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { setActive((active - 1 + hits.length) % hits.length); e.preventDefault(); }
+    else if (e.key === 'Enter' && active >= 0) { choose(hits[active]); e.preventDefault(); }
+    else if (e.key === 'Escape') { closeList(); e.stopPropagation(); }
+  });
+  place.addEventListener('blur', () => setTimeout(closeList, 120));
+  place.addEventListener('focus', () => setTimeout(() => place.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250));
+  const placeBox = h('div', { class: 'combo-wrap' }, place, listbox);
+  adv.append(h('summary', {}, 'Coordinates and time zone'),
+    h('div', { class: 'row3' }, h('div', {}, ...field('Latitude (north +)', lat)), h('div', {}, ...field('Longitude (east +)', lon)), h('div', {}, ...field('Time zone', tz))));
   const errBox = h('div', { class: 'err', role: 'alert', hidden: true });
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Reveal my 2027');
   const form = h('form', { class: 'form', novalidate: true },
     ...field('Full name', name),
     h('div', { class: 'row2' }, h('div', {}, ...field('Gender', gender)), h('div', {}, ...field('Chart style', style))),
     h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date)), h('div', {}, ...field('Time of birth', time, 'The time matters. Your rising sign changes about every two hours.'))),
-    ...field('Place of birth', place, 'Pick a city to fill in the coordinates and time zone.'),
-    h('details', { class: 'adv' }, h('summary', {}, 'Coordinates and time zone'),
-      h('div', { class: 'row3' }, h('div', {}, ...field('Latitude (north +)', lat)), h('div', {}, ...field('Longitude (east +)', lon)), h('div', {}, ...field('Time zone', tz)))),
+    h('label', { for: 'f-place' }, 'Place of birth'), placeBox, placeNote,
+    adv,
     ...field('Report language', lang),
     h('details', { class: 'adv' }, h('summary', {}, 'Optional contact'),
       h('div', { class: 'row2' }, h('div', {}, ...field('Email', email)), h('div', {}, ...field('Phone', phone))),
       h('div', { class: 'hint' }, 'Not printed in the report and not stored.')),
-    errBox, h('div', { class: 'actions' }, submit), places, zones);
+    errBox, h('div', { class: 'actions' }, submit), zones);
   form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, style, lang, email, phone }); });
   const node = h('section', {}, h('h2', { class: 'q-title' }, 'Last step: your birth details'), h('p', { class: 'q-hint' }, 'Your report is calculated from the exact moment and place you were born.'), art(KOLAM), form);
   show(node);
@@ -488,8 +533,8 @@ stage.addEventListener('touchend', (e) => {
 async function boot() {
   paintBackground();
   try {
-    const [q, p] = await Promise.all([fetch('/questions.json').then((r) => r.json()), fetch('/api/places').then((r) => r.json()).catch(() => [])]);
-    state.data = q; state.places = p;
+    const q = await fetch('/questions.json').then((r) => r.json());
+    state.data = q;
     welcome();
   } catch {
     stage.replaceChildren(h('p', { class: 'q-hint' }, 'Could not load. Please refresh the page.'));

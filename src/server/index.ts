@@ -15,6 +15,7 @@ import type { Browser } from 'playwright';
 import { generateReportPdf, launchBrowser } from '../generate-pdf';
 import { buildReport, validatePersonInput, type PersonInput, type QuizAnswers } from '../engine/build-report';
 import { summarize } from '../engine/summary';
+import { searchPlaces, warmPlaces } from '../engine/places';
 import { LANGS, validateReport, type Lang } from '../types/report';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -80,13 +81,17 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 // ── rate limit (per client address, in memory) ──
 const hits = new Map<string, number[]>();
-function limited(ip: string): boolean {
+const searchHits = new Map<string, number[]>();
+function overLimit(table: Map<string, number[]>, ip: string, max: number): boolean {
   const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
+  const recent = (table.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
   recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > RATE_LIMIT.max;
+  table.set(ip, recent);
+  return recent.length > max;
 }
+const limited = (ip: string): boolean => overLimit(hits, ip, RATE_LIMIT.max);
+/** City search is cheap; typing fires several requests, so it gets its own, wider limit. */
+const searchLimited = (ip: string): boolean => overLimit(searchHits, ip, 240);
 
 // ── shared browser + small queue ──
 let browserPromise: Promise<Browser> | null = null;
@@ -204,6 +209,11 @@ export function createApp(): ReturnType<typeof createServer> {
               "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'",
           });
         }
+        if (req.method === 'GET' && url.pathname === '/api/places' && url.searchParams.has('q')) {
+          if (searchLimited(req.socket.remoteAddress ?? 'unknown')) throw new HttpError(429, ['Too many searches, try again in a minute']);
+          const q = (url.searchParams.get('q') ?? '').slice(0, 60);
+          return sendJson(res, 200, searchPlaces(q, 8));
+        }
         if (req.method === 'GET' && url.pathname === '/api/places') {
           places ??= readFile(path.join(HERE, '../data/places.json'), 'utf8');
           return send(res, 200, await places, { 'content-type': 'application/json; charset=utf-8' });
@@ -228,6 +238,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const host = process.env['HOST'] ?? '127.0.0.1';
   const server = createApp();
   server.listen(port, host, () => console.log(`Panchangam report server: http://${host}:${port}`));
+  setTimeout(() => console.log(`City index ready: ${warmPlaces()} places`), 50);
   const stop = (): void => {
     server.close();
     void browserPromise?.then((b) => b.close()).finally(() => process.exit(0));

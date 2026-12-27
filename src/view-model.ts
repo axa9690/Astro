@@ -13,7 +13,6 @@ import {
   padaOf,
   parseIsoDate,
   signIndex,
-  signIndexOf,
   type Dignity,
 } from './astro';
 import { northIndianChartSvg, southIndianChartSvg, type ChartInput } from './chart-svg';
@@ -47,7 +46,6 @@ import {
   type PlanetKey,
   type Rating,
   type ReportData,
-  type SlowPlanetTransit,
 } from './types/report';
 
 /** Pages in the finished report. The generator fails if the PDF has a different count. */
@@ -71,18 +69,39 @@ export interface PositionRow {
   status: string;
 }
 
-export interface TransitRow {
-  period: string;
-  sign: string;
-  houseLagna: string;
-  houseMoon: string;
+/** A piece of a month note. `kind` is empty for plain text, else g (good), c (care) or i (date or event). */
+export interface NotePart {
+  text: string;
+  kind: '' | 'g' | 'c' | 'i';
 }
 
-export interface TransitCard {
-  chip: string;
-  color: string;
-  name: string;
-  rows: TransitRow[];
+/** Splits `<<k:text>>` highlight markers into parts. Text is never treated as markup. */
+export function noteParts(raw: string): NotePart[] {
+  const out: NotePart[] = [];
+  const re = /<<([gci]):([^>]*)>>/g;
+  let last = 0;
+  for (let m = re.exec(raw); m; m = re.exec(raw)) {
+    if (m.index > last) out.push({ text: raw.slice(last, m.index), kind: '' });
+    out.push({ text: m[2] ?? '', kind: m[1] as 'g' | 'c' | 'i' });
+    last = m.index + m[0].length;
+  }
+  if (last < raw.length) out.push({ text: raw.slice(last), kind: '' });
+  return out;
+}
+
+export interface DeepDiveView {
+  category: string;
+  question: string;
+  answer: string;
+  act: string;
+  pause: string;
+  steps: string[];
+}
+
+export interface TimelineRow {
+  period: string;
+  saturn: string;
+  jupiter: string;
   effect: string;
 }
 
@@ -90,10 +109,13 @@ export interface OutlookCard {
   key: OutlookCategory;
   title: string;
   accent: string;
-  dots: { on: boolean }[];
+  /** Inline SVG (constant markup, no user text): five circles, `rating` of them filled. */
+  dotsSvg: string;
   ratingText: string;
+  why: string[];
+  control: string;
+  relief: string;
   summary: string;
-  points: { title: string; text: string }[];
   bestMonthsLabel: string;
   months: string[];
   cautionLabel: string;
@@ -133,7 +155,7 @@ export interface ViewModel {
     rows: { title: string; accent: string; cells: { n: Rating; color: string; key: boolean }[] }[];
     legend: { n: number; color: string }[];
   };
-  monthNotes: { month: string; text: string; rating: Rating; key: boolean }[];
+  monthNotes: { month: string; score: string; parts: NotePart[]; rating: Rating; key: boolean }[];
   /** Null when the person is under 21: the whole section is then left out. */
   love: OutlookCard | null;
   cover: {
@@ -150,8 +172,9 @@ export interface ViewModel {
   chart: { svg: string; caption: string };
   panchangam: KeyValue[];
   positions: PositionRow[];
-  transits: TransitCard[];
-  nodesLine: string;
+  timeline: TimelineRow[];
+  deep: DeepDiveView | null;
+  nodesDasha: { nodes: string; dasha: string };
   outlookWork: OutlookCard[];
   outlookLife: OutlookCard[];
   remedies: RemedyItem[];
@@ -162,7 +185,8 @@ export interface ViewModel {
     gemstone: string;
     direction: string;
   };
-  auspicious: { date: string; weekday: string; label: string }[];
+  /** Two columns of dates, so the list is half as tall. */
+  auspicious: { date: string; weekday: string; label: string }[][];
   footer: { name: string; sample: string };
 }
 
@@ -207,6 +231,18 @@ export interface BuildOptions {
   chartStyle?: ChartStyle;
   /** Date used for the 21+ check, "YYYY-MM-DD". Defaults to today. */
   asOf?: string;
+}
+
+/** Whole-number score, always "N/5". */
+const scoreText = (rating: number): string => `${Math.max(1, Math.min(5, Math.round(rating)))}/5`;
+
+/** Five circles in one SVG, so the score text and the dots never mix in the PDF text layer. */
+function dotsSvg(rating: number, color: string): string {
+  const on = Math.max(0, Math.min(5, Math.round(rating)));
+  const circles = [0, 1, 2, 3, 4]
+    .map((i) => `<circle cx="${6 + i * 12}" cy="6" r="4.4" fill="${i < on ? color : 'none'}" stroke="${color}" stroke-width="1.2"/>`)
+    .join('');
+  return `<svg class="dots" viewBox="0 0 60 12" width="17mm" height="3.4mm" aria-hidden="true" focusable="false">${circles}</svg>`;
 }
 
 export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions): ViewModel {
@@ -340,27 +376,25 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
   ];
 
   // ── Transits ──
-  const transitCard = (t: SlowPlanetTransit): TransitCard => ({
-    chip: abbr(t.planet),
-    color: PLANET_COLORS[t.planet],
-    name: planetName(t.planet, lang),
-    rows: t.segments.map((seg) => {
-      const idx = signIndexOf(seg.sign);
-      return {
-        period: `${formatDate(parseIsoDate(seg.from), lang)} – ${formatDate(parseIsoDate(seg.to), lang)}`,
-        sign: signLabel(seg.sign, lang),
-        houseLagna: String(houseFrom(idx, lagnaIdx)),
-        houseMoon: String(houseFrom(idx, moonIdx)),
-      };
-    }),
-    effect: t.effect[lang],
-  });
-  const transits = [transitCard(data.transits.saturn), transitCard(data.transits.jupiter)];
-  const nodesLine = fill(labels.nodesLine, {
-    rahu: signLabel(data.transits.nodes.rahuSign, lang),
-    ketu: signLabel(data.transits.nodes.ketuSign, lang),
-    until: formatLongDate(parseIsoDate(data.transits.nodes.until), lang),
-  });
+  const timeline: TimelineRow[] = (data.facts?.periods ?? []).map((p) => ({
+    period: `${formatDate(parseIsoDate(p.from), lang)} – ${formatDate(parseIsoDate(p.to), lang)}`,
+    saturn: `${signLabel(p.saturn.sign, lang)} (${p.saturn.house})`,
+    jupiter: `${signLabel(p.jupiter.sign, lang)} (${p.jupiter.house})`,
+    effect: p.effect[lang],
+  }));
+  // Under 21 the love section is left out everywhere, including the deep dive.
+  const dd = data.personal?.deepDive && (data.personal.deepDive.category !== 'love' || isAdult(data.person.birth.date, opts.asOf ?? todayIso())) ? data.personal.deepDive : undefined;
+  const deep: DeepDiveView | null = dd
+    ? {
+        category: labels[dd.category],
+        question: dd.question[lang],
+        answer: dd.answer[lang],
+        act: dd.act[lang],
+        pause: dd.pause[lang],
+        steps: dd.steps.map((x) => x[lang]),
+      }
+    : null;
+  const nodesDasha = { nodes: data.facts?.nodes[lang] ?? '', dasha: data.facts?.dasha[lang] ?? '' };
 
   // ── Outlook cards ──
   const outlook = (key: OutlookCategory): OutlookCard => {
@@ -369,10 +403,12 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
       key,
       title: labels[key],
       accent: CATEGORY_ACCENT[key],
-      dots: [1, 2, 3, 4, 5].map((n) => ({ on: n <= p.rating })),
-      ratingText: `${labels.outlookRating} ${p.rating}/5`,
+      dotsSvg: dotsSvg(p.rating, CATEGORY_ACCENT[key]),
+      ratingText: `${labels.outlookRating} ${scoreText(p.rating)}`,
+      why: (p.why ?? []).map((w) => w[lang]),
+      control: p.control?.[lang] ?? '',
+      relief: p.relief?.[lang] ?? '',
       summary: p.summary[lang],
-      points: p.points.map((pt) => ({ title: pt.title[lang], text: pt.text[lang] })),
       bestMonthsLabel: labels.bestMonths,
       months: p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
       cautionLabel: labels.caution,
@@ -403,7 +439,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     return { date: formatDate(d, lang), weekday: formatWeekdayShort(d, lang), label: a.label[lang] };
   });
 
-  // ── Rashi phala (Aayam / Vyayam / Raja Pujyam / Avamanam) ──
+  // ── Rashi phala (Aadayam / Vyayam / Raja Pujyam / Avamanam) ──
   const rp = data.year.rashiPhala;
   const bar = (label: string, value: number, tone: 'good' | 'cost' | 'honour' | 'warn') => ({
     label,
@@ -415,7 +451,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     heading: labels.yearAtGlance,
     rashiLine: fill(labels.rashiLine, { rashi: signLabel(SIGN_KEYS[moonIdx] ?? 'mesha', lang) }),
     bars: [
-      bar(labels.aayam, rp.aayam, 'good'),
+      bar(labels.aadayam, rp.aadayam, 'good'),
       bar(labels.vyayam, rp.vyayam, 'cost'),
       bar(labels.rajapujyam, rp.rajapujyam, 'honour'),
       bar(labels.avamanam, rp.avamanam, 'warn'),
@@ -438,9 +474,11 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     legend: ([1, 2, 3, 4, 5] as const).map((n) => ({ n, color: heat(n) })),
   };
   // A month's overall mood is the average of the categories shown, rounded.
+  const noteCategories: OutlookCategory[] = ['career', 'finances', 'health', 'relationships'];
   const monthNotes = data.monthThemes.map((theme, i) => {
-    const avg = stripCategories.reduce((s, k) => s + (data.predictions[k].monthly[i] ?? 3), 0) / stripCategories.length;
-    return { month: monthLongName(i + 1, lang), text: theme[lang], rating: Math.max(1, Math.min(5, Math.round(avg))) as Rating, key: keyMonth === i + 1 };
+    const avg = noteCategories.reduce((s, k) => s + (data.predictions[k].monthly[i] ?? 3), 0) / noteCategories.length;
+    const rating = Math.max(1, Math.min(5, Math.round(avg))) as Rating;
+    return { month: monthLongName(i + 1, lang), score: scoreText(rating), parts: noteParts(theme[lang]), rating, key: keyMonth === i + 1 };
   });
 
   return {
@@ -463,13 +501,14 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     chart,
     panchangam,
     positions,
-    transits,
-    nodesLine,
+    timeline,
+    nodesDasha,
+    deep,
     outlookWork: [outlook('career'), outlook('finances')],
     outlookLife: [outlook('health'), outlook('relationships')],
     remedies,
     lucky,
-    auspicious,
+    auspicious: [auspicious.slice(0, Math.ceil(auspicious.length / 2)), auspicious.slice(Math.ceil(auspicious.length / 2))],
     footer: { name, sample: data.meta.isSample ? labels.sampleNote : '' },
   };
 }
