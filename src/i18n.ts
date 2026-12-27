@@ -37,8 +37,8 @@ const LABEL_TEXT = {
   genderMale: t('Male', 'పురుషుడు', 'पुरुष', 'ஆண்'),
   genderFemale: t('Female', 'స్త్రీ', 'महिला', 'பெண்'),
   genderOther: t('Other', 'ఇతరులు', 'अन्य', 'மற்றவர்'),
-  lagna: t('Lagna (Ascendant)', 'లగ్నం', 'लग्न', 'லக்னம்'),
-  lagnaShort: t('Lagna', 'లగ్నం', 'लग्न', 'லக்னம்'),
+  lagna: t('Zodiac sign (Lagna)', 'లగ్న రాశి', 'लग्न राशि', 'லக்ன ராசி'),
+  lagnaShort: t('Zodiac sign', 'లగ్న రాశి', 'लग्न राशि', 'லக்ன ராசி'),
   rashi: t('Rashi (Moon sign)', 'రాశి (చంద్ర రాశి)', 'राशि (चंद्र राशि)', 'ராசி (சந்திர ராசி)'),
   nakshatra: t('Nakshatra', 'నక్షత్రం', 'नक्षत्र', 'நட்சத்திரம்'),
   pada: t('Pada', 'పాదం', 'चरण', 'பாதம்'),
@@ -82,7 +82,7 @@ const LABEL_TEXT = {
 
   transitOverview: t('2027 Transit Overview', '2027 గోచార ఫలాలు', '2027 गोचर अवलोकन', '2027 கோசார நிலவரம்'),
   thPeriod: t('Period', 'కాలం', 'अवधि', 'காலம்'),
-  fromLagna: t('From lagna', 'లగ్నం నుండి', 'लग्न से', 'லக்ன பாவம்'),
+  fromLagna: t('From Zodiac sign', 'లగ్న రాశి నుండి', 'लग्न राशि से', 'லக்ன ராசியிலிருந்து'),
   fromMoon: t('From Moon', 'చంద్రుని నుండి', 'चंद्र से', 'சந்திர பாவம்'),
   nodesLine: t(
     'Rahu: {rahu} · Ketu: {ketu} — all year, until {until}',
@@ -221,7 +221,7 @@ export const PLANET_ABBR: Record<PlanetKey, LocalizedText> = {
   ketu: t('Ke', 'కే', 'के', 'கே'),
 };
 
-export const LAGNA_ABBR: LocalizedText = t('Asc', 'లగ్న', 'लग्न', 'லக்');
+export const LAGNA_ABBR: LocalizedText = t('Zod', 'లగ్న', 'लग्न', 'லக்');
 
 export const PLANET_COLORS: Record<PlanetKey, string> = {
   sun: '#D9731A',

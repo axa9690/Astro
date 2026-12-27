@@ -1,276 +1,300 @@
 {
-  "version": 1,
+  "version": 2,
   "lang": "en",
-  "fixedOrder": ["focus", "age", "$situation", "$decision", "$holdback", "second", "practice", "month", "mood"],
+  "fixedOrder": [
+    "focus",
+    "age",
+    "$decision",
+    "second",
+    "practice"
+  ],
   "focusAreas": {
-    "career":  { "label": "Career & work",     "icon": "briefcase", "category": "career" },
-    "finances":{ "label": "Money & wealth",    "icon": "coin",      "category": "finances" },
-    "love":    { "label": "Love & marriage",   "icon": "heart",     "category": "love", "adultsOnly": true },
-    "health":  { "label": "Health & vitality", "icon": "leaf",      "category": "health" },
-    "family":  { "label": "Family & home",     "icon": "home",      "category": "relationships" },
-    "guide":   { "label": "Just guide me",     "icon": "star",      "category": null }
+    "career": {
+      "label": "Career and work",
+      "icon": "briefcase",
+      "category": "career"
+    },
+    "finances": {
+      "label": "Money",
+      "icon": "coin",
+      "category": "finances"
+    },
+    "love": {
+      "label": "Love and marriage",
+      "icon": "heart",
+      "category": "love",
+      "adultsOnly": true
+    },
+    "health": {
+      "label": "Health",
+      "icon": "leaf",
+      "category": "health"
+    },
+    "family": {
+      "label": "Family and home",
+      "icon": "home",
+      "category": "relationships"
+    },
+    "guide": {
+      "label": "I'm not sure. Guide me",
+      "icon": "star",
+      "category": null
+    }
   },
   "questions": {
     "focus": {
       "type": "single",
       "title": "What do you most want to know about 2027?",
-      "hint": "Choose the one that is closest to your heart.",
+      "hint": "Pick the one that matters most to you.",
       "options": "focusAreas",
-      "reaction": { "default": "Noted. The year ahead has a lot to say about this.", "byOption": {
-        "career": "Work and purpose. Your report will look closely at the months ahead for this.",
-        "finances": "Money and security. Your report will show when the year is stronger and when to be careful.",
-        "love": "Matters of the heart. Your report will give this its own section.",
-        "health": "Health and vitality. Your report will point to the periods that need extra care.",
-        "family": "Home and family. Your report will read the year for the people closest to you.",
-        "guide": "Then let the stars lead. We will look at every part of your year."
-      } }
+      "reaction": {
+        "default": "Thank you. Your report will look closely at this.",
+        "byOption": {
+          "career": "Work and purpose. Your report will look closely at the months ahead for this.",
+          "finances": "Money and security. Your report will show your stronger months and the months to be careful.",
+          "love": "Matters of the heart. Your report will give this its own section.",
+          "health": "Health. Your report will point to the months that need extra care.",
+          "family": "Family and home. Your report will look at the year for the people closest to you.",
+          "guide": "No problem. We will look at every part of your year."
+        }
+      }
     },
     "age": {
       "type": "single",
-      "title": "Which describes your age?",
-      "hint": "This helps us choose the right questions for you.",
+      "title": "How old are you?",
+      "hint": "Love and marriage readings are only for people aged 21 and over.",
       "options": [
-        { "id": "u21", "label": "Under 21" },
-        { "id": "a21", "label": "21 – 30" },
-        { "id": "a31", "label": "31 – 45" },
-        { "id": "a46", "label": "46 – 60" },
-        { "id": "a60", "label": "Over 60" }
+        {
+          "id": "u21",
+          "label": "Under 21"
+        },
+        {
+          "id": "a21",
+          "label": "21 to 30"
+        },
+        {
+          "id": "a31",
+          "label": "31 to 45"
+        },
+        {
+          "id": "a46",
+          "label": "46 to 60"
+        },
+        {
+          "id": "a60",
+          "label": "Over 60"
+        }
       ],
-      "reaction": { "default": "Thank you. Every stage of life reads the year differently." }
-    },
-
-    "career.situation": {
-      "type": "single", "title": "Where are you in your work life right now?",
-      "options": [
-        { "id": "studying", "label": "Still studying" },
-        { "id": "employed", "label": "Employed" },
-        { "id": "business", "label": "Running my own business" },
-        { "id": "between", "label": "Between jobs" }
-      ],
-      "reaction": { "default": "Understood. Your report will speak to where you stand today." }
+      "reaction": {
+        "default": "Thank you."
+      }
     },
     "career.decision": {
-      "type": "single", "title": "Is there a decision on your mind?",
+      "type": "single",
+      "title": "What is on your mind about work?",
       "options": [
-        { "id": "change", "label": "Changing jobs" },
-        { "id": "promo", "label": "Seeking a promotion or raise" },
-        { "id": "start", "label": "Starting something of my own" },
-        { "id": "move", "label": "Relocating" },
-        { "id": "none", "label": "Nothing specific" }
+        {
+          "id": "change",
+          "label": "Changing jobs"
+        },
+        {
+          "id": "promo",
+          "label": "Getting a promotion or a raise"
+        },
+        {
+          "id": "start",
+          "label": "Starting my own business"
+        },
+        {
+          "id": "move",
+          "label": "Moving to another city or country"
+        },
+        {
+          "id": "none",
+          "label": "Nothing in particular"
+        }
       ],
-      "reaction": { "default": "Good to know. Timing matters most for decisions like this." }
-    },
-    "career.holdback": {
-      "type": "single", "title": "What feels like it is holding you back?",
-      "options": [
-        { "id": "uncertain", "label": "Uncertainty" },
-        { "id": "market", "label": "The market or my boss" },
-        { "id": "skills", "label": "Skills or confidence" },
-        { "id": "family", "label": "Family responsibilities" },
-        { "id": "timing", "label": "Waiting for the right moment" }
-      ],
-      "reaction": { "default": "Many people feel this. The year has phases, and some are better than others." }
-    },
-
-    "finances.situation": {
-      "type": "single", "title": "How would you describe your money life today?",
-      "options": [
-        { "id": "saving", "label": "Saving steadily" },
-        { "id": "even", "label": "Breaking even" },
-        { "id": "debt", "label": "Paying off debt" },
-        { "id": "invest", "label": "Investing" },
-        { "id": "irregular", "label": "Irregular income" }
-      ],
-      "reaction": { "default": "Thank you. Your report will read the year against this." }
+      "reaction": {
+        "default": "Good to know. The right month matters a lot for this."
+      }
     },
     "finances.decision": {
-      "type": "single", "title": "Is there a financial decision on your mind?",
+      "type": "single",
+      "title": "What is on your mind about money?",
       "options": [
-        { "id": "home", "label": "Buying a home or vehicle" },
-        { "id": "invest", "label": "Investing" },
-        { "id": "loan", "label": "Clearing a loan" },
-        { "id": "venture", "label": "Starting a venture" },
-        { "id": "none", "label": "Nothing specific" }
+        {
+          "id": "home",
+          "label": "Buying a house or a vehicle"
+        },
+        {
+          "id": "invest",
+          "label": "Investing my money"
+        },
+        {
+          "id": "loan",
+          "label": "Paying off a loan"
+        },
+        {
+          "id": "venture",
+          "label": "Starting a business"
+        },
+        {
+          "id": "none",
+          "label": "Nothing in particular"
+        }
       ],
-      "reaction": { "default": "Good to know. The right month can matter as much as the right choice." }
-    },
-    "finances.holdback": {
-      "type": "single", "title": "What worries you most about money?",
-      "options": [
-        { "id": "spend", "label": "Overspending" },
-        { "id": "lend", "label": "Lending or guarantees" },
-        { "id": "risk", "label": "Taking risk" },
-        { "id": "income", "label": "Steady income" }
-      ],
-      "reaction": { "default": "Your report will include a caution for exactly this." }
-    },
-
-    "love.situation": {
-      "type": "single", "title": "Where are you in matters of the heart?",
-      "options": [
-        { "id": "single", "label": "Single" },
-        { "id": "dating", "label": "In a relationship" },
-        { "id": "engaged", "label": "Engaged" },
-        { "id": "married", "label": "Married" },
-        { "id": "apart", "label": "Separated or healing" }
-      ],
-      "reaction": { "default": "Thank you for trusting us with this." }
+      "reaction": {
+        "default": "Good to know. The right month can matter as much as the right choice."
+      }
     },
     "love.decision": {
-      "type": "single", "title": "What do you hope for most?",
+      "type": "single",
+      "title": "What do you hope for most?",
       "options": [
-        { "id": "meet", "label": "To meet someone" },
-        { "id": "bond", "label": "A stronger bond" },
-        { "id": "marriage", "label": "Marriage and its timing" },
-        { "id": "heal", "label": "To heal a conflict" }
+        {
+          "id": "meet",
+          "label": "Meeting someone"
+        },
+        {
+          "id": "bond",
+          "label": "A stronger relationship"
+        },
+        {
+          "id": "marriage",
+          "label": "Getting married"
+        },
+        {
+          "id": "heal",
+          "label": "Ending a quarrel and healing"
+        },
+        {
+          "id": "none",
+          "label": "Nothing in particular"
+        }
       ],
-      "reaction": { "default": "A kind wish. Your report will show the gentler months." }
-    },
-    "love.holdback": {
-      "type": "single", "title": "What weighs on it the most?",
-      "options": [
-        { "id": "comm", "label": "Communication" },
-        { "id": "approval", "label": "Family approval" },
-        { "id": "trust", "label": "Trust" },
-        { "id": "distance", "label": "Distance" },
-        { "id": "timing", "label": "Timing" }
-      ],
-      "reaction": { "default": "Understood. Your report will keep this in mind." }
-    },
-
-    "health.situation": {
-      "type": "single", "title": "Which part of health matters most to you?",
-      "options": [
-        { "id": "energy", "label": "Energy and sleep" },
-        { "id": "stress", "label": "Stress and mind" },
-        { "id": "familyhealth", "label": "A family member's health" },
-        { "id": "fitness", "label": "Fitness goals" },
-        { "id": "longterm", "label": "A long-term condition" }
-      ],
-      "reaction": { "default": "Thank you. The report gives general guidance and is not medical advice." }
+      "reaction": {
+        "default": "A kind wish. Your report will show the gentler months."
+      }
     },
     "health.decision": {
-      "type": "single", "title": "How are your daily habits right now?",
+      "type": "single",
+      "title": "How is your daily routine? (food, sleep, exercise)",
       "options": [
-        { "id": "steady", "label": "Regular and steady" },
-        { "id": "onoff", "label": "On and off" },
-        { "id": "hard", "label": "Hard to keep up" }
+        {
+          "id": "steady",
+          "label": "Regular and steady"
+        },
+        {
+          "id": "onoff",
+          "label": "On and off"
+        },
+        {
+          "id": "hard",
+          "label": "Hard to keep up"
+        }
       ],
-      "reaction": { "default": "Noted. Small steady habits matter most in a demanding month." }
-    },
-    "health.holdback": {
-      "type": "single", "title": "What worries you most?",
-      "options": [
-        { "id": "time", "label": "No time for myself" },
-        { "id": "stress", "label": "Constant stress" },
-        { "id": "history", "label": "Family history" },
-        { "id": "unsure", "label": "Not sure yet" }
-      ],
-      "reaction": { "default": "Your report will mark the months to take it slower." }
-    },
-
-    "family.situation": {
-      "type": "single", "title": "Who is on your mind?",
-      "options": [
-        { "id": "parents", "label": "My parents" },
-        { "id": "children", "label": "My children" },
-        { "id": "home", "label": "Home or property" },
-        { "id": "marriage", "label": "A marriage in the family" },
-        { "id": "siblings", "label": "Brothers and sisters" }
-      ],
-      "reaction": { "default": "Family is where the year is felt most." }
+      "reaction": {
+        "default": "Thank you. Small steady habits help most in a difficult month."
+      }
     },
     "family.decision": {
-      "type": "single", "title": "What do you hope for?",
+      "type": "single",
+      "title": "What do you hope for at home?",
       "options": [
-        { "id": "harmony", "label": "Harmony at home" },
-        { "id": "health", "label": "Their good health" },
-        { "id": "settle", "label": "A big move or settling down" },
-        { "id": "celebrate", "label": "An event or celebration" }
+        {
+          "id": "harmony",
+          "label": "Peace at home"
+        },
+        {
+          "id": "health",
+          "label": "Good health for my family"
+        },
+        {
+          "id": "settle",
+          "label": "Moving house or settling down"
+        },
+        {
+          "id": "celebrate",
+          "label": "A wedding or a celebration"
+        },
+        {
+          "id": "none",
+          "label": "Nothing in particular"
+        }
       ],
-      "reaction": { "default": "A good wish. Your report will show the favourable months." }
-    },
-    "family.holdback": {
-      "type": "single", "title": "What weighs on it the most?",
-      "options": [
-        { "id": "comm", "label": "Not understanding each other" },
-        { "id": "distance", "label": "Distance" },
-        { "id": "money", "label": "Money matters" },
-        { "id": "duty", "label": "Duties and expectations" }
-      ],
-      "reaction": { "default": "Understood. Your report will include a caution for this." }
-    },
-
-    "guide.situation": {
-      "type": "single", "title": "Which part of life feels like it is changing?",
-      "options": [
-        { "id": "work", "label": "Work" },
-        { "id": "money", "label": "Money" },
-        { "id": "people", "label": "People close to me" },
-        { "id": "home", "label": "Home" },
-        { "id": "self", "label": "My own path" }
-      ],
-      "reaction": { "default": "Change is often where the year is most active." }
+      "reaction": {
+        "default": "A good wish. Your report will show the favourable months."
+      }
     },
     "guide.decision": {
-      "type": "diya",
-      "title": "Light one diya. Which flame calls to you?",
-      "hint": "There is no wrong choice.",
+      "type": "single",
+      "title": "What would make 2027 a good year for you?",
       "options": [
-        { "id": "courage", "label": "Courage" },
-        { "id": "peace", "label": "Peace" },
-        { "id": "wisdom", "label": "Wisdom" }
+        {
+          "id": "finances",
+          "label": "Steady income and savings"
+        },
+        {
+          "id": "career",
+          "label": "Progress in my work"
+        },
+        {
+          "id": "health",
+          "label": "Good health and energy"
+        },
+        {
+          "id": "family",
+          "label": "A happy family and home"
+        },
+        {
+          "id": "love",
+          "label": "Love and a life partner"
+        }
       ],
-      "reaction": { "default": "A flame lit. Hold on to it through the year." }
+      "reaction": {
+        "default": "Thank you. We will start with this."
+      }
     },
-    "guide.holdback": {
-      "type": "single", "title": "What would make 2027 a good year for you?",
-      "options": [
-        { "id": "peace", "label": "Peace of mind" },
-        { "id": "growth", "label": "Growth and progress" },
-        { "id": "success", "label": "Success and recognition" },
-        { "id": "connection", "label": "Closer relationships" }
-      ],
-      "reaction": { "default": "Your report will look for the months that support this most." }
-    },
-
     "second": {
       "type": "single",
-      "title": "Besides {focus}, what matters to you next?",
-      "hint": "We will give this some attention too.",
+      "title": "Besides {focus}, what else matters to you?",
+      "hint": "We will give it some attention too.",
       "options": "otherAreas",
-      "reaction": { "default": "Noted. Your report will not forget this." }
+      "reaction": {
+        "default": "Thank you. We will give this some attention too."
+      }
     },
     "practice": {
       "type": "single",
-      "title": "Do you follow any traditions or practices?",
-      "hint": "This decides how much remedy guidance we include.",
+      "title": "Do you follow any religious practices?",
+      "hint": "We use this to decide how many remedies to suggest.",
       "options": [
-        { "id": "daily", "label": "Daily pooja or prayer" },
-        { "id": "festivals", "label": "Mainly on festivals" },
-        { "id": "rarely", "label": "Rarely" },
-        { "id": "curious", "label": "Curious to learn" }
+        {
+          "id": "daily",
+          "label": "Daily pooja or prayer"
+        },
+        {
+          "id": "festivals",
+          "label": "Only on festivals"
+        },
+        {
+          "id": "rarely",
+          "label": "Rarely"
+        },
+        {
+          "id": "curious",
+          "label": "No, but I would like to learn"
+        }
       ],
-      "reaction": { "default": "Thank you. The remedies will be pitched to suit you." }
-    },
-    "month": {
-      "type": "month",
-      "title": "Is there a month in 2027 that is on your mind?",
-      "hint": "Touch a petal, or choose none.",
-      "reaction": { "default": "We will mark it for you in the report." }
-    },
-    "mood": {
-      "type": "slider",
-      "title": "How do you feel about 2027 right now?",
-      "hint": "Slide to the place that fits best.",
-      "stops": ["Anxious", "Uneasy", "Curious", "Hopeful", "Eager"],
-      "reaction": { "default": "Thank you. Your report will speak to you in that spirit." }
+      "reaction": {
+        "default": "Thank you. We will suggest remedies that suit you."
+      }
     }
   },
   "loadingLines": [
-    "Placing the planets at the moment of your birth",
-    "Finding your lagna and Moon sign",
-    "Reading the dasha that runs through 2027",
+    "Placing the planets at your moment of birth",
+    "Finding your Zodiac sign and Moon sign",
+    "Checking the dasha running through 2027",
     "Following Jupiter and Saturn month by month",
     "Writing your report"
   ]

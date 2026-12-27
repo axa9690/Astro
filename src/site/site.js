@@ -1,10 +1,7 @@
 // Quiz site: adaptive questions, then the details form, then the report.
 // No framework, no build step. All text is set with textContent (never innerHTML) except fixed SVG art.
 
-const SVGNS = 'http://www.w3.org/2000/svg';
-const STEPS = 10;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const STEPS = 6; // 5 questions + the birth details form
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = (id) => document.getElementById(id);
@@ -22,12 +19,6 @@ function h(tag, attrs = {}, ...kids) {
     if (kid == null || kid === false) continue;
     el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   }
-  return el;
-}
-function svgEl(tag, attrs = {}, ...kids) {
-  const el = document.createElementNS(SVGNS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  for (const kid of kids) el.append(kid);
   return el;
 }
 function art(markup) { // fixed, trusted SVG strings defined in this file
@@ -94,14 +85,18 @@ const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: f
 
 const SHORT = { career: 'your career', finances: 'money', love: 'love', health: 'your health', family: 'your family' };
 const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
+/** The life area the person cares about most. For "guide me" it is the area they pick in the follow-up question. */
+function areaOf(a) {
+  const f = effectiveFocus(a);
+  if (f !== 'guide') return f;
+  const g = a['guide.decision'];
+  return g && g !== 'skip' && !(g === 'love' && a.age === 'u21') ? g : 'guide';
+}
 
 /** The ordered ids of the questions this person will see, as far as their answers allow. */
 function computeFlow(a) {
   const flow = ['focus', 'age'];
-  if (a.focus && a.age) {
-    const f = effectiveFocus(a);
-    flow.push(`${f}.situation`, `${f}.decision`, `${f}.holdback`, 'second', 'practice', 'month', 'mood');
-  }
+  if (a.focus && a.age) flow.push(`${effectiveFocus(a)}.decision`, 'second', 'practice');
   return flow;
 }
 function questionFor(id) {
@@ -111,13 +106,15 @@ function questionFor(id) {
   if (q.options === 'focusAreas') {
     q.options = Object.entries(areas).map(([k, v]) => ({ id: k, label: v.label, icon: v.icon }));
   } else if (q.options === 'otherAreas') {
-    const f = effectiveFocus(state.answers);
+    const f = areaOf(state.answers);
     q.options = Object.entries(areas)
       .filter(([k, v]) => k !== f && k !== 'guide' && (adult || !v.adultsOnly))
       .map(([k, v]) => ({ id: k, label: v.label, icon: v.icon }));
     q.options.push({ id: 'none', label: 'Nothing else' });
     if (f === 'guide') q.title = 'Which area do you most want us to look at?';
     else q.title = q.title.replace('{focus}', SHORT[f] ?? 'this');
+  } else if (id === 'guide.decision' && !adult) {
+    q.options = q.options.filter((o) => o.id !== 'love');
   }
   return q;
 }
@@ -161,11 +158,11 @@ function welcome() {
     h('p', { class: 'blessing', lang: 'sa' }, 'ॐ गुरुभ्यो नमः'),
     h('h1', {}, 'Your 2027, written in the stars'),
     art(KOLAM),
-    h('p', { class: 'lede' }, 'Answer a few questions. Receive a personal Vedic Panchangam report made from your own birth chart.'),
+    h('p', { class: 'lede' }, 'Answer 5 quick questions and get a personal 2027 Panchangam report, made from your own birth chart.'),
     h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' },
       h('button', { class: 'chip', type: 'button', 'aria-pressed': 'true' }, 'English'),
       ...['తెలుగు', 'हिन्दी', 'தமிழ்'].map((l) => h('button', { class: 'chip', type: 'button', disabled: true, title: 'Coming soon' }, l))),
-    h('p', { class: 'fine' }, 'The questions are in English for now. Your report can be in Telugu, Hindi or Tamil too.'),
+    h('p', { class: 'fine' }, 'The questions are in English for now. Your report can be in English, Telugu, Hindi or Tamil.'),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: begin }, 'Begin')),
     art(GOPURAM));
   show(node);
@@ -207,7 +204,7 @@ function reactionFor(id, q, optId) {
 
 function commit(id, q, value) {
   state.answers[id] = value;
-  if (id === 'focus' || id === 'age') delete state.answers.second; // options depend on both
+  if (id === 'focus' || id === 'age' || id === 'guide.decision') delete state.answers.second; // its options depend on these
   state.busy = true;
   const text = value === 'skip' ? 'Of course. We will go on.' : reactionFor(id, q, value);
   toast(text, 1700);
@@ -244,73 +241,7 @@ function renderQuestion(id, index) {
     return h('section', {}, ...head, list, skipLink(id, q));
   }
 
-  if (q.type === 'diya') {
-    const wrap = h('div', { class: 'diyas', role: 'radiogroup', 'aria-label': q.title });
-    q.options.forEach((o) => {
-      const b = h('button', { class: 'diya-btn', type: 'button', role: 'radio', 'aria-checked': String(answered === o.id),
-        onclick: () => {
-          if (state.busy) return;
-          wrap.querySelectorAll('.diya-btn').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-          commit(id, q, o.id);
-        } },
-        art('<svg viewBox="0 0 120 90" aria-hidden="true"><use href="#diya"/></svg>'), h('span', {}, o.label));
-      wrap.append(b);
-    });
-    return h('section', {}, ...head, wrap, skipLink(id, q));
-  }
-
-  if (q.type === 'month') return monthQuestion(id, q, head);
-  if (q.type === 'slider') return sliderQuestion(id, q, head);
   throw new Error(`unknown question type ${q.type}`);
-}
-
-function monthQuestion(id, q, head) {
-  let value = Number.isInteger(state.answers[id]) && state.answers[id] > 0 ? state.answers[id] : 0;
-  const svg = svgEl('svg', { class: 'lotus', viewBox: '0 0 400 400', role: 'radiogroup', 'aria-label': q.title });
-  const note = svgEl('text', { class: 'lotus-note', x: '200', y: '211' });
-  note.textContent = value ? MONTHS_LONG[value - 1] : '2027';
-  const petals = [];
-  for (let i = 0; i < 12; i++) {
-    const ang = i * 30;
-    const g = svgEl('g');
-    const p = svgEl('path', { class: 'petal', d: 'M200 168 C 166 128, 170 78, 200 38 C 230 78, 234 128, 200 168Z', transform: `rotate(${ang} 200 200)`,
-      role: 'radio', 'aria-checked': String(value === i + 1), 'aria-label': MONTHS_LONG[i], tabindex: i === 0 ? '0' : '-1' });
-    const rad = (ang - 90) * Math.PI / 180;
-    const t = svgEl('text', { class: 'petal-label', x: String(200 + 112 * Math.cos(rad)), y: String(200 + 112 * Math.sin(rad)) });
-    t.textContent = MONTHS[i];
-    const select = () => {
-      value = i + 1;
-      petals.forEach((x, j) => x.setAttribute('aria-checked', String(j === i)));
-      note.textContent = MONTHS_LONG[i];
-      $('lotusGo').disabled = false;
-    };
-    p.addEventListener('click', select);
-    p.addEventListener('keydown', (e) => {
-      const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (move) { e.preventDefault(); const j = (i + move + 12) % 12; petals.forEach((x, k) => x.setAttribute('tabindex', k === j ? '0' : '-1')); petals[j].focus(); }
-      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); select(); }
-    });
-    petals.push(p);
-    g.append(p, t);
-    svg.append(g);
-  }
-  svg.append(svgEl('circle', { class: 'lotus-center', cx: '200', cy: '200', r: '44' }), note);
-  const go = h('button', { class: 'btn', type: 'button', id: 'lotusGo', disabled: value === 0,
-    onclick: () => !state.busy && value && commit(id, q, value) }, 'Continue');
-  const none = h('button', { class: 'btn ghost', type: 'button', onclick: () => !state.busy && commit(id, q, 0) }, 'No particular month');
-  return h('section', {}, ...head, h('div', { class: 'lotus-wrap' }, svg), h('div', { class: 'actions' }, go, none));
-}
-
-function sliderQuestion(id, q, head) {
-  const stops = q.stops;
-  const start = Number.isInteger(state.answers[id]) ? state.answers[id] : 2;
-  const out = h('div', { class: 'mood-value', 'aria-live': 'polite' }, stops[start]);
-  const input = h('input', { type: 'range', min: '0', max: String(stops.length - 1), step: '1', value: String(start), 'aria-label': q.title });
-  input.addEventListener('input', () => { out.textContent = stops[Number(input.value)]; });
-  const go = h('button', { class: 'btn', type: 'button', onclick: () => !state.busy && commit(id, q, Number(input.value)) }, 'Continue');
-  return h('section', {}, ...head,
-    h('div', { class: 'mood' }, out, input, h('div', { class: 'mood-ends' }, h('span', {}, stops[0]), h('span', {}, stops[stops.length - 1]))),
-    h('div', { class: 'actions' }, go, h('button', { class: 'btn ghost', type: 'button', onclick: () => !state.busy && commit(id, q, 'skip') }, 'Prefer not to say')));
 }
 
 // ── details form (question 10) ──
@@ -320,7 +251,7 @@ function details() {
   setChrome(STEPS, true);
   const today = new Date().toISOString().slice(0, 10);
   const field = (label, input, hint) => [h('label', { for: input.id }, label), input, hint ? h('div', { class: 'hint' }, hint) : null];
-  const name = h('input', { id: 'f-name', name: 'name', autocomplete: 'name', maxlength: '40', required: true, placeholder: 'As you would like it printed' });
+  const name = h('input', { id: 'f-name', name: 'name', autocomplete: 'name', maxlength: '40', required: true, placeholder: 'Name as you want it printed' });
   const gender = h('select', { id: 'f-gender', name: 'gender' }, h('option', { value: 'male' }, 'Male'), h('option', { value: 'female' }, 'Female'), h('option', { value: 'other' }, 'Other'));
   const date = h('input', { id: 'f-date', name: 'birthDate', type: 'date', min: '1900-01-01', max: today, required: true });
   const time = h('input', { id: 'f-time', name: 'birthTime', type: 'time', required: true });
@@ -328,7 +259,6 @@ function details() {
   const lat = h('input', { id: 'f-lat', name: 'latitude', inputmode: 'decimal', required: true, placeholder: '17.385' });
   const lon = h('input', { id: 'f-lon', name: 'longitude', inputmode: 'decimal', required: true, placeholder: '78.4867' });
   const tz = h('input', { id: 'f-tz', name: 'timeZone', list: 'zones', value: 'Asia/Kolkata', required: true });
-  const style = h('select', { id: 'f-style', name: 'chartStyle' }, h('option', { value: 'south' }, 'South Indian'), h('option', { value: 'north' }, 'North Indian'));
   const lang = h('select', { id: 'f-lang', name: 'language' }, h('option', { value: 'en' }, 'English'), h('option', { value: 'te' }, 'Telugu (తెలుగు)'), h('option', { value: 'hi' }, 'Hindi (हिन्दी)'), h('option', { value: 'ta' }, 'Tamil (தமிழ்)'));
   const email = h('input', { id: 'f-email', name: 'email', type: 'email', autocomplete: 'email' });
   const phone = h('input', { id: 'f-phone', name: 'phone', type: 'tel', autocomplete: 'tel' });
@@ -366,9 +296,9 @@ function details() {
       if (mine !== seq) return;
       hits = Array.isArray(found) ? found : [];
       render();
-      if (!hits.length) { placeNote.textContent = 'We could not find that place. Try another spelling, or open "Coordinates and time zone" below and enter them yourself.'; adv.open = true; }
+      if (!hits.length) { placeNote.textContent = 'We could not find that place. Try another spelling, or open "Cannot find your town?" below and enter its location yourself.'; adv.open = true; }
       else placeNote.textContent = '';
-    } catch { if (mine === seq) { closeList(); placeNote.textContent = 'City search is not available right now. Please open "Coordinates and time zone" below and enter them.'; adv.open = true; } }
+    } catch { if (mine === seq) { closeList(); placeNote.textContent = 'City search is not available right now. Please open "Cannot find your town?" below and enter its location.'; adv.open = true; } }
   };
   place.addEventListener('input', () => {
     if (autoFilled) { lat.value = ''; lon.value = ''; autoFilled = false; placeNote.textContent = ''; }
@@ -388,36 +318,35 @@ function details() {
   place.addEventListener('blur', () => setTimeout(closeList, 120));
   place.addEventListener('focus', () => setTimeout(() => place.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250));
   const placeBox = h('div', { class: 'combo-wrap' }, place, listbox);
-  adv.append(h('summary', {}, 'Coordinates and time zone'),
-    h('div', { class: 'row3' }, h('div', {}, ...field('Latitude (north +)', lat)), h('div', {}, ...field('Longitude (east +)', lon)), h('div', {}, ...field('Time zone', tz))));
+  adv.append(h('summary', {}, 'Cannot find your town? Enter its location'),
+    h('div', { class: 'row3' }, h('div', {}, ...field('Latitude (north is +)', lat)), h('div', {}, ...field('Longitude (east is +)', lon)), h('div', {}, ...field('Time zone', tz))));
   const errBox = h('div', { class: 'err', role: 'alert', hidden: true });
-  const submit = h('button', { class: 'btn', type: 'submit' }, 'Reveal my 2027');
+  const submit = h('button', { class: 'btn', type: 'submit' }, 'Show my 2027');
   const form = h('form', { class: 'form', novalidate: true },
     ...field('Full name', name),
-    h('div', { class: 'row2' }, h('div', {}, ...field('Gender', gender)), h('div', {}, ...field('Chart style', style))),
-    h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date)), h('div', {}, ...field('Time of birth', time, 'The time matters. Your rising sign changes about every two hours.'))),
+    ...field('Gender', gender),
+    h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date)), h('div', {}, ...field('Time of birth', time, 'The exact time matters. Your Zodiac sign changes about every two hours.'))),
     h('label', { for: 'f-place' }, 'Place of birth'), placeBox, placeNote,
     adv,
     ...field('Report language', lang),
-    h('details', { class: 'adv' }, h('summary', {}, 'Optional contact'),
+    h('details', { class: 'adv' }, h('summary', {}, 'Email or phone (optional)'),
       h('div', { class: 'row2' }, h('div', {}, ...field('Email', email)), h('div', {}, ...field('Phone', phone))),
-      h('div', { class: 'hint' }, 'Not printed in the report and not stored.')),
+      h('div', { class: 'hint' }, 'We do not print or store this.')),
     errBox, h('div', { class: 'actions' }, submit), zones);
-  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, style, lang, email, phone }); });
-  const node = h('section', {}, h('h2', { class: 'q-title' }, 'Last step: your birth details'), h('p', { class: 'q-hint' }, 'Your report is calculated from the exact moment and place you were born.'), art(KOLAM), form);
+  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, lang, email, phone }); });
+  const node = h('section', {}, h('h2', { class: 'q-title' }, 'Last step: your birth details'), h('p', { class: 'q-hint' }, 'Your report is made from the exact time and place you were born.'), art(KOLAM), form);
   show(node);
 }
 
 function compactAnswers() {
-  const a = state.answers, f = effectiveFocus(a);
+  const a = state.answers, f = effectiveFocus(a), area = areaOf(a);
   const pick = (k) => (typeof a[k] === 'string' && a[k] !== 'skip' ? a[k] : undefined);
   return {
-    focus: pick('focus') === 'love' && a.age === 'u21' ? 'family' : pick('focus'),
+    // "Guide me" becomes the area they chose in the follow-up question (if any).
+    focus: f === 'guide' ? (area === 'guide' ? 'guide' : area) : f,
     age: pick('age'),
-    situation: pick(`${f}.situation`), decision: pick(`${f}.decision`), holdback: pick(`${f}.holdback`),
+    decision: f === 'guide' ? undefined : pick(`${f}.decision`),
     second: pick('second'), practice: pick('practice'),
-    keyMonth: Number.isInteger(a.month) && a.month > 0 ? a.month : undefined,
-    mood: Number.isInteger(a.mood) ? a.mood : undefined,
   };
 }
 
@@ -429,11 +358,11 @@ async function submitDetails(f) {
   if (!f.date.value) problems.push('Please choose your date of birth.');
   if (!f.time.value) problems.push('Please enter your time of birth.');
   if (!f.place.value.trim()) problems.push('Please enter your place of birth.');
-  if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push('Please pick a city, or open "Coordinates and time zone" and fill them in.');
+  if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push('Please pick a city, or open "Cannot find your town?" and fill in its location.');
   if (problems.length) return fail(f, problems);
 
   const body = {
-    language: f.lang.value, name: f.name.value.trim(), gender: f.gender.value, chartStyle: f.style.value,
+    language: f.lang.value, name: f.name.value.trim(), gender: f.gender.value,
     birthDate: f.date.value, birthTime: f.time.value, placeName: f.place.value.trim(),
     latitude: num(f.lat), longitude: num(f.lon), timeZone: f.tz.value.trim(),
     contact: { email: f.email.value.trim() || undefined, phone: f.phone.value.trim() || undefined },
@@ -487,31 +416,56 @@ function result(s, url, lang) {
   state.screen = 'result';
   setChrome(0, false);
   $('backBtn').hidden = true;
-  const dots = (n) => h('span', { class: 'dots', role: 'img', 'aria-label': `${n} out of 5` }, [1, 2, 3, 4, 5].map((k) => h('i', { class: k <= n ? 'on' : '' })));
-  const cards = [
-    h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Rising sign'), h('div', { class: 'v' }, s.lagna)),
-    h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Moon sign'), h('div', { class: 'v' }, s.moonSign)),
-    h('div', { class: 'stat wide' }, h('div', { class: 'k' }, 'Birth star'), h('div', { class: 'v' }, `${s.nakshatra}, pada ${s.pada}`)),
-  ];
-  if (s.focusLabel) {
-    cards.push(h('div', { class: 'stat wide' },
-      h('div', { class: 'k' }, `Your 2027 for ${s.focusLabel}`),
-      h('div', { class: 'v' }, `${s.focusRating} out of 5`, dots(s.focusRating)),
-      s.bestMonths.length ? h('div', { class: 'months' }, s.bestMonths.map((m) => h('span', { class: 'pill' }, m))) : h('div', { class: 'hint' }, 'No single month stands out. The year builds steadily.'),
-      s.bestMonths.length ? h('div', { class: 'hint' }, 'Strongest months') : null));
-  }
-  if (s.keyMonth) cards.push(h('div', { class: 'stat wide' }, h('div', { class: 'k' }, `The month you asked about: ${s.keyMonth.name}`), h('div', { class: 'v' }, s.keyMonth.note)));
+  const t = s.teaser;
   const fileName = `panchangam-2027-${lang}.pdf`;
+  const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
+
+  const cardSlide = (c, n) => h('div', { class: 'slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${n} of 3`, tabindex: '-1' },
+    h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), h('p', {}, c.text));
+  const lastSlide = h('div', { class: 'slide last', role: 'group', 'aria-roledescription': 'slide', 'aria-label': '3 of 3', tabindex: '-1' },
+    h('div', { class: 'tag' }, 'Your full report'),
+    h('h3', {}, t.inside.headline),
+    h('ul', { class: 'inside' }, t.inside.items.map((x) => h('li', {}, x))),
+    h('div', { class: 'actions' },
+      h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, 'Get my full report'),
+      h('a', { class: 'btn ghost', href: url, download: fileName }, 'Download PDF')));
+  const slides = [cardSlide(t.strongest, 1), cardSlide(t.opportunity, 2), lastSlide];
+
+  const track = h('div', { class: 'track' }, ...slides);
+  const pips = slides.map((_, i) => h('button', { class: 'pip', type: 'button', 'aria-label': `Go to card ${i + 1} of 3`, 'aria-current': i === 0 ? 'true' : 'false', onclick: () => go(i) }));
+  const prev = h('button', { class: 'nav', type: 'button', 'aria-label': 'Previous card', onclick: () => go(index() - 1) }, '\u2039');
+  const nextBtn = h('button', { class: 'nav', type: 'button', 'aria-label': 'Next card', onclick: () => go(index() + 1) }, '\u203a');
+  const index = () => Math.round(track.scrollLeft / track.clientWidth);
+  const go = (i) => {
+    const n = Math.max(0, Math.min(slides.length - 1, i));
+    track.scrollTo({ left: n * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+  const sync = () => {
+    const i = index();
+    pips.forEach((p, k) => p.setAttribute('aria-current', String(k === i)));
+    prev.disabled = i === 0; nextBtn.disabled = i === slides.length - 1;
+  };
+  let raf = 0;
+  track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
+  track.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { go(index() + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { go(index() - 1); e.preventDefault(); }
+  });
+  track.setAttribute('tabindex', '0');
+  track.setAttribute('role', 'region');
+  track.setAttribute('aria-label', 'A preview of your 2027, 3 cards. Swipe or use the arrow keys.');
+  addEventListener('resize', () => go(index()), { passive: true });
+
   const node = h('section', { class: 'result' },
     h('h2', {}, 'Your reading is ready, ', h('em', {}, s.name)),
     art(KOLAM),
-    h('div', { class: 'cards' }, cards),
-    h('div', { class: 'actions' },
-      h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, 'Open my report'),
-      h('a', { class: 'btn ghost', href: url, download: fileName }, 'Download PDF'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: welcome }, 'Start again')),
+    h('div', { class: 'facts' }, fact('Zodiac sign', s.lagna), fact('Moon sign', s.moonSign), fact('Birth star', `${s.nakshatra}, pada ${s.pada}`)),
+    h('div', { class: 'teaser' }, track),
+    h('div', { class: 'carousel-nav' }, prev, h('div', { class: 'pips' }, ...pips), nextBtn),
+    h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', onclick: welcome }, 'Start again')),
     h('p', { class: 'fine', style: 'text-align:center' }, 'Your details were used only to make this report and were not stored.'));
   show(node);
+  sync();
 }
 
 // ── keyboard: number keys pick options ──

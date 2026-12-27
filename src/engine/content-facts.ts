@@ -18,7 +18,7 @@ export const MOON_HOUSE: Row = [
   'भाव {n}',
   '{n}-ஆம் பாவம்',
 ];
-/** "house 10" (counted from the rising sign), plain and with "in" */
+/** "house 10" (counted from your Zodiac sign, the lagna), plain and with "in" */
 export const LAGNA_HOUSE: Row = ['house {n}', '{n}వ భావం', 'भाव {n}', '{n}-ஆம் பாவம்'];
 export const LAGNA_HOUSE_LOC: Row = ['house {n}', '{n}వ భావంలో', 'भाव {n} में', '{n}-ஆம் பாவத்தில்'];
 

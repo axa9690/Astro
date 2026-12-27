@@ -3,7 +3,7 @@
  * Drafted by AI; a native reader should review te/hi/ta before customer use.
  * Placeholders in {braces} are filled by predict.ts. Tone is tasteful and non-explicit.
  */
-import type { LocalizedText, OutlookCategory, Rating } from '../types/report';
+import type { LocalizedText, OutlookCategory } from '../types/report';
 
 export type Row = readonly [string, string, string, string];
 export const lt = ([en, te, hi, ta]: Row): LocalizedText => ({ en, te, hi, ta });
@@ -205,39 +205,6 @@ export const JUPITER_CLASS: Record<number, Class3> = {
 export const SATURN_CLASS: Record<number, Class3> = {
   1: 'pressure', 2: 'pressure', 3: 'support', 4: 'mixed', 5: 'mixed', 6: 'support',
   7: 'mixed', 8: 'pressure', 9: 'mixed', 10: 'mixed', 11: 'support', 12: 'pressure',
-};
-
-export const MONTH_NOTE: Record<Rating, Row> = {
-  5: [
-    'An excellent month: move ahead with important plans.',
-    'అద్భుతమైన నెల: ముఖ్యమైన ప్రణాళికలను ముందుకు తీసుకెళ్లండి.',
-    'उत्तम महीना: महत्वपूर्ण योजनाओं को आगे बढ़ाएँ।',
-    'மிகச் சிறந்த மாதம்: முக்கியமான திட்டங்களை முன்னெடுங்கள்.',
-  ],
-  4: [
-    'A good month: results follow steady effort.',
-    'మంచి నెల: స్థిరమైన కృషికి ఫలితం లభిస్తుంది.',
-    'अच्छा महीना: स्थिर प्रयास का फल मिलेगा।',
-    'நல்ல மாதம்: நிலையான முயற்சிக்குப் பலன் கிடைக்கும்.',
-  ],
-  3: [
-    'A balanced month: keep routines and avoid overcommitting.',
-    'సమతుల్య నెల: దినచర్యను కొనసాగించండి, ఎక్కువ బాధ్యతలు తీసుకోకండి.',
-    'संतुलित महीना: दिनचर्या बनाए रखें और अधिक वचन न दें।',
-    'சமநிலையான மாதம்: வழக்கத்தைத் தொடருங்கள், அதிகப் பொறுப்புகளை ஏற்காதீர்கள்.',
-  ],
-  2: [
-    'A slower month: be patient and double-check important matters.',
-    'నెమ్మదిగా సాగే నెల: ఓర్పుగా ఉండండి, ముఖ్య విషయాలను రెండుసార్లు చూసుకోండి.',
-    'धीमा महीना: धैर्य रखें और महत्वपूर्ण बातों को दोबारा जाँचें।',
-    'மெதுவான மாதம்: பொறுமையாக இருங்கள், முக்கிய விஷயங்களை இருமுறை சரிபார்க்குங்கள்.',
-  ],
-  1: [
-    'A demanding month: avoid big decisions and protect your health.',
-    'సవాలుతో కూడిన నెల: పెద్ద నిర్ణయాలు వద్దు, ఆరోగ్యాన్ని కాపాడుకోండి.',
-    'चुनौतीपूर्ण महीना: बड़े निर्णय न लें और स्वास्थ्य का ध्यान रखें।',
-    'சவாலான மாதம்: பெரிய முடிவுகளைத் தவிர்த்து, ஆரோக்கியத்தைக் காத்துக்கொள்ளுங்கள்.',
-  ],
 };
 
 export const YEAR_THEME: Record<Tier, Row> = {

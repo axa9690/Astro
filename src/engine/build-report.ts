@@ -28,6 +28,7 @@ import {
   AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
   SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3,
 } from './content';
+import { detectChartStyle } from './chart-style';
 import { dashaForYear } from './dasha';
 import { areaNarrative, deepDive, monthNotes, yearFacts, type FactsInput } from './facts';
 import {
@@ -365,7 +366,7 @@ export function buildReport(input: PersonInput): ReportData {
     meta: {
       schemaVersion: 1,
       isSample: false,
-      chartStyle: input.chartStyle ?? 'south',
+      chartStyle: input.chartStyle ?? detectChartStyle(input),
       ayanamsa: { system: 'lahiri', degrees: Math.round(lahiriAyanamsa(birth) * 1000) / 1000 },
     },
     person: {

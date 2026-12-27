@@ -60,14 +60,18 @@ Strict TS, no `any`, small pure functions, no globals. Validate input at the edg
 Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data, lang, opts)` validates, renders and returns `{ pdf, html, pages, warnings }`; `renderPanchangamPdfs(data, langs)` shares one browser; `generateReportPdf(browser, …)` for batches. Consumers import `ReportData` from the same entry. Verify with `npm run smoke`. Install elsewhere as a local dependency (`npm i ../panchangam-pdf`); the consumer needs `tsx` or a TS build step.
 
 ## Website (quiz → PDF)
-- English only for now; the question bank is `src/site/questions.json` (all text in one place, so other languages can follow). Max 10 steps: 9 questions + details form. Every question has "Prefer not to say".
-- Under-21 never sees love: choosing love + age under 21 switches the flow to family, with a short explanation.
-- The browser posts the details plus `answers` to `/api/report?format=summary` (result screen) and `/api/report` (PDF). `answers` are strictly validated (`validateAnswers` in `build-report.ts`) and only change emphasis: "For you" tag on the chosen area, outlined key month, number of remedies. They never change the astrology.
+- English only for now; the question bank is `src/site/questions.json` (all text in one place, so other languages can follow). 6 steps: 5 questions + details form. Every question has "Prefer not to say". Flow (`computeFlow` in `site.js`): focus, age, `<focus>.decision`, second, practice. Plain everyday English; keep helper text to one short line.
+- Removed on purpose: month, mood ("how are you feeling"), situation, holdback, chart-style selector. They never changed the report. The API still accepts `keyMonth`/`mood` for old clients.
+- Under-21 never sees love: choosing love + age under 21 switches the flow to family, with a short explanation. The teaser and deep dive also skip love under 21.
+- The browser posts the details plus `answers` to `/api/report?format=summary` (teaser) and `/api/report` (PDF) in parallel. `answers` are strictly validated (`validateAnswers` in `build-report.ts`) and only change emphasis: "For you" tag, deep dive, number of remedies. They never change the astrology.
+- Teaser (`result()` in `site.js`, data from `summarize()` in `src/engine/summary.ts`): a facts row (Zodiac sign / Moon sign / Birth star) and 3 swipeable cards: (1) strongest window or life area, (2) Jupiter (else Saturn) helpful stretch tied to the Zodiac sign and Moon sign, (3) what is inside the 7-page report with the "Get my full report" button. There is no payment: the button opens the free PDF. Teaser text is English only.
+- Naming: the lagna is shown as "Zodiac sign" (te/hi/ta: లగ్న రాశి / लग्न राशि / லக்ன ராசி). Never print "Rising sign". The calculation is unchanged.
+- Chart style is never asked. `detectChartStyle()` in `src/engine/chart-style.ts` picks South Indian for Andhra Pradesh, Telangana, Tamil Nadu, Karnataka, Kerala (and Puducherry), North Indian for other Indian states and everywhere else. It reads the state from the last part of `placeName`; free-typed places fall back to a south-India coordinate box. An explicit `chartStyle` in the API body still wins.
 - Never use `innerHTML` with user or answer text in `site.js`; text goes through `textContent`. CSP is `script-src 'self'`.
-- Test: `npm run serve`, open `/`, run the whole quiz at phone, tablet and desktop sizes.
+- Test: `npm run serve`, open `/`, run the whole quiz at phone, tablet and desktop sizes, swipe all 3 teaser cards, open the PDF.
 
 ## Outer layer (person → PDF)
-- `npm run serve` (PORT, HOST env; default 127.0.0.1:3000). `POST /api/report` takes JSON `{language, name, gender, birthDate, birthTime, placeName, latitude, longitude, timeZone, chartStyle, contact?}` and returns the PDF; `?format=json` returns the computed `ReportData`.
+- `npm run serve` (PORT, HOST env; default 127.0.0.1:3000). `POST /api/report` takes JSON `{language, name, gender, birthDate, birthTime, placeName, latitude, longitude, timeZone, chartStyle?, contact?}` (`chartStyle` is optional and auto-detected from the place) and returns the PDF; `?format=json` returns the computed `ReportData`.
 - Limits: name ≤ 40 chars, place ≤ 36 chars (longer text overflows page 1 in Tamil), body ≤ 16 KB, 10 requests/min per address, 2 PDFs rendered in parallel.
 - `contact` (email/phone) is validated and dropped: never stored, logged or printed. Add delivery later in a separate module.
 - Chart accuracy: Lahiri ayanamsa (linear model), mean node for Rahu, Moon/planets from astronomy-engine. Verify with `npm run check:engine` after touching `src/engine`.

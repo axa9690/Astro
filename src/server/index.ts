@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Browser } from 'playwright';
 import { generateReportPdf, launchBrowser } from '../generate-pdf';
 import { buildReport, validatePersonInput, type PersonInput, type QuizAnswers } from '../engine/build-report';
+import { detectChartStyle } from '../engine/chart-style';
 import { summarize } from '../engine/summary';
 import { searchPlaces, warmPlaces } from '../engine/places';
 import { LANGS, validateReport, type Lang } from '../types/report';
@@ -136,7 +137,6 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
   const num = (k: string): number => (typeof o[k] === 'number' ? (o[k] as number) : NaN);
   const language = str('language') || 'en';
   if (!(LANGS as readonly string[]).includes(language)) throw new HttpError(400, ['language: en, te, hi or ta']);
-  const chartStyle = str('chartStyle') === 'north' ? 'north' : 'south';
   const answers = parseAnswers(o['answers']);
   const person: PersonInput = {
     name: str('name'),
@@ -147,9 +147,11 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
     latitude: num('latitude'),
     longitude: num('longitude'),
     timeZone: str('timeZone'),
-    chartStyle,
     ...(answers ? { answers } : {}),
   };
+  // The website no longer asks for a chart style: an explicit value still wins, otherwise it follows the birth place.
+  const asked = str('chartStyle');
+  person.chartStyle = asked === 'north' || asked === 'south' ? asked : detectChartStyle(person);
   const problems: string[] = [];
   try {
     validatePersonInput(person);
