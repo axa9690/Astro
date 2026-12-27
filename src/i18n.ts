@@ -123,6 +123,8 @@ const LABEL_TEXT = {
   rashiLine: t('For {rashi} rashi', '{rashi} రాశి వారికి', '{rashi} राशि के लिए', '{rashi} ராசிக்கு'),
 
   monthStrip: t('2027 Month by Month', '2027 నెలవారీ ఫలితం', '2027 माह-दर-माह', '2027 மாதவாரி பலன்'),
+  forYou: t('For you', 'మీ కోసం', 'आपके लिए', 'உங்களுக்காக'),
+  keyMonthNote: t('Outlined: the month you asked about', 'గీత గీసిన నెల: మీరు అడిగినది', 'रेखांकित: आपका चुना हुआ महीना', 'கோடிட்டது: நீங்கள் கேட்ட மாதம்'),
   legendLow: t('Challenging', 'కఠినం', 'कठिन', 'சவால்'),
   legendHigh: t('Excellent', 'అద్భుతం', 'उत्तम', 'மிகச் சிறப்பு'),
   monthNotes: t('What each month brings', 'ప్రతి నెల ఏమి తెస్తుంది', 'हर महीना क्या लाता है', 'ஒவ்வொரு மாதமும் தருவது'),

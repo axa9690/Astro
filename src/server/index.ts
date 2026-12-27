@@ -8,18 +8,41 @@
  * No DB, auth or payments. Nothing from the request is stored or logged; contact details are validated and dropped.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Browser } from 'playwright';
 import { generateReportPdf, launchBrowser } from '../generate-pdf';
-import { buildReport, validatePersonInput, type PersonInput } from '../engine/build-report';
+import { buildReport, validatePersonInput, type PersonInput, type QuizAnswers } from '../engine/build-report';
+import { summarize } from '../engine/summary';
 import { LANGS, validateReport, type Lang } from '../types/report';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 16 * 1024;
 const MAX_PARALLEL_PDFS = 2;
 const RATE_LIMIT = { windowMs: 60_000, max: 10 };
+
+// ── the website (src/site) is served from an allow-list built at start-up: no request path ever reaches the file system ──
+const SITE = path.join(HERE, '../site');
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2',
+};
+const SITE_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; " +
+  "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+async function siteAssets(): Promise<Map<string, { file: string; type: string }>> {
+  const map = new Map<string, { file: string; type: string }>();
+  for (const name of await readdir(SITE)) {
+    const ext = path.extname(name);
+    if (name === 'index.html') map.set('/', { file: path.join(SITE, name), type: TYPES['.html']! });
+    else if (['.css', '.js', '.json'].includes(ext)) map.set(`/${name}`, { file: path.join(SITE, name), type: TYPES[ext]! });
+  }
+  for (const name of await readdir(path.join(SITE, 'fonts'))) {
+    if (name.endsWith('.woff2')) map.set(`/fonts/${name}`, { file: path.join(SITE, 'fonts', name), type: TYPES['.woff2']! });
+  }
+  return map;
+}
 
 // ── tiny helpers ──
 class HttpError extends Error {
@@ -88,6 +111,18 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Copies only the known quiz fields, with the right types; validation of the values happens in the engine. */
+function parseAnswers(raw: unknown): QuizAnswers | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const o = raw as Record<string, unknown>;
+  const out: Record<string, string | number> = {};
+  for (const k of ['focus', 'age', 'second', 'practice', 'situation', 'decision', 'holdback']) {
+    if (typeof o[k] === 'string') out[k] = o[k] as string;
+  }
+  for (const k of ['keyMonth', 'mood']) if (typeof o[k] === 'number') out[k] = o[k] as number;
+  return Object.keys(out).length ? (out as QuizAnswers) : undefined;
+}
+
 // ── request → PersonInput (explicit field copy: unknown fields are ignored) ──
 function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, ['Body must be a JSON object']);
@@ -97,6 +132,7 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
   const language = str('language') || 'en';
   if (!(LANGS as readonly string[]).includes(language)) throw new HttpError(400, ['language: en, te, hi or ta']);
   const chartStyle = str('chartStyle') === 'north' ? 'north' : 'south';
+  const answers = parseAnswers(o['answers']);
   const person: PersonInput = {
     name: str('name'),
     gender: str('gender') as PersonInput['gender'],
@@ -107,6 +143,7 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
     longitude: num('longitude'),
     timeZone: str('timeZone'),
     chartStyle,
+    ...(answers ? { answers } : {}),
   };
   const problems: string[] = [];
   try {
@@ -130,6 +167,7 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL)
   const data = buildReport(person); // contact is not copied into the report
   validateReport(data);
   if (url.searchParams.get('format') === 'json') return sendJson(res, 200, data);
+  if (url.searchParams.get('format') === 'summary') return sendJson(res, 200, summarize(data));
 
   const result = await withSlot(async () => generateReportPdf(await getBrowser(), data, lang));
   if (result.warnings.length) console.warn('render warnings:', result.warnings.length); // no personal data in logs
@@ -142,11 +180,23 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL)
 export function createApp(): ReturnType<typeof createServer> {
   let formHtml: Promise<string> | null = null;
   let places: Promise<string> | null = null;
+  const assets = siteAssets();
   return createServer((req, res) => {
     void (async () => {
       try {
         const url = new URL(req.url ?? '/', 'http://localhost');
-        if (req.method === 'GET' && url.pathname === '/') {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const hit = (await assets).get(url.pathname);
+          if (hit) {
+            const isFont = hit.type === TYPES['.woff2'];
+            return send(res, 200, await readFile(hit.file), {
+              'content-type': hit.type,
+              'content-security-policy': SITE_CSP,
+              ...(isFont ? { 'cache-control': 'public, max-age=86400' } : {}),
+            });
+          }
+        }
+        if (req.method === 'GET' && url.pathname === '/classic') {
           formHtml ??= readFile(path.join(HERE, 'form.html'), 'utf8');
           return send(res, 200, await formHtml, {
             'content-type': 'text/html; charset=utf-8',

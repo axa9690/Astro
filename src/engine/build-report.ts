@@ -14,6 +14,7 @@ import {
   type Lang,
   type LocalizedText,
   type OutlookCategory,
+  type Personalization,
   type PlanetKey,
   type Prediction,
   type RashiPhala,
@@ -37,6 +38,43 @@ import { monthlyRatings, yearRating, type DashaAt } from './predict';
 
 export const REPORT_YEAR = 2027 as const;
 
+/** Answers from the website quiz. Every field is optional; `skip` answers are simply left out. */
+export interface QuizAnswers {
+  focus?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'guide';
+  age?: 'u21' | 'a21' | 'a31' | 'a46' | 'a60';
+  second?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'none';
+  practice?: 'daily' | 'festivals' | 'rarely' | 'curious';
+  /** Free-form ids from the question bank (e.g. "change", "uncertain"): stored for later use, never printed. */
+  situation?: string;
+  decision?: string;
+  holdback?: string;
+  /** 1–12. */
+  keyMonth?: number;
+  /** 0 (anxious) … 4 (eager). */
+  mood?: number;
+}
+const AREA_CATEGORY: Record<string, OutlookCategory | null> = {
+  career: 'career', finances: 'finances', love: 'love', health: 'health', family: 'relationships', guide: null, none: null,
+};
+const REMEDY_COUNT: Record<string, number> = { daily: 4, festivals: 3, curious: 4, rarely: 2 };
+
+export function validateAnswers(a: QuizAnswers): string[] {
+  const p: string[] = [];
+  const oneOf = (k: string, v: unknown, ok: readonly string[]): void => {
+    if (v !== undefined && !ok.includes(v as string)) p.push(`answers.${k}: not a known option`);
+  };
+  oneOf('focus', a.focus, ['career', 'finances', 'love', 'health', 'family', 'guide']);
+  oneOf('age', a.age, ['u21', 'a21', 'a31', 'a46', 'a60']);
+  oneOf('second', a.second, ['career', 'finances', 'love', 'health', 'family', 'none']);
+  oneOf('practice', a.practice, ['daily', 'festivals', 'rarely', 'curious']);
+  for (const k of ['situation', 'decision', 'holdback'] as const) {
+    if (a[k] !== undefined && !/^[a-z_]{1,24}$/.test(a[k] as string)) p.push(`answers.${k}: not a known option`);
+  }
+  if (a.keyMonth !== undefined && !(Number.isInteger(a.keyMonth) && a.keyMonth >= 1 && a.keyMonth <= 12)) p.push('answers.keyMonth: 1–12');
+  if (a.mood !== undefined && !(Number.isInteger(a.mood) && a.mood >= 0 && a.mood <= 4)) p.push('answers.mood: 0–4');
+  return p;
+}
+
 /** What the outer layer collects. `contact` is accepted for later delivery features and is never put in the report. */
 export interface PersonInput {
   name: string;
@@ -51,6 +89,8 @@ export interface PersonInput {
   /** IANA zone, e.g. "Asia/Kolkata". */
   timeZone: string;
   chartStyle?: ChartStyle;
+  /** From the website quiz; changes emphasis only, never the astrology. */
+  answers?: QuizAnswers;
   contact?: { email?: string; phone?: string };
 }
 
@@ -75,6 +115,7 @@ export function validatePersonInput(input: PersonInput): void {
   } catch {
     p.push('timeZone: not a valid IANA time zone');
   }
+  if (input.answers) p.push(...validateAnswers(input.answers));
   if (p.length) throw new Error(`Invalid input:\n- ${p.join('\n- ')}`);
 }
 
@@ -164,6 +205,14 @@ function festivalDates(timeZoneRef = 'Asia/Kolkata'): AuspiciousDate[] {
   );
   if (sank) out.push({ date: isoDay(localDay(sank.at, timeZoneRef)), label: lt(SANKRANTI_LABEL) });
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function personalize(a: QuizAnswers): Personalization {
+  return {
+    focus: a.focus ? (AREA_CATEGORY[a.focus] ?? null) : null,
+    second: a.second ? (AREA_CATEGORY[a.second] ?? null) : null,
+    keyMonth: a.keyMonth ?? null,
+  };
 }
 
 export function buildReport(input: PersonInput): ReportData {
@@ -267,7 +316,7 @@ export function buildReport(input: PersonInput): ReportData {
   if (sat.cls !== 'support') ordered.push('saturn');
   for (const p of PLANET_KEYS) if (dignityOf(p, natalSignOf(p)) === 'debilitated') ordered.push(p);
   ordered.push(lagnaLord, 'jupiter');
-  const remedyPlanets = [...new Set(ordered)].slice(0, 4);
+  const remedyPlanets = [...new Set(ordered)].slice(0, REMEDY_COUNT[input.answers?.practice ?? ''] ?? 4);
   const remedies = remedyPlanets.map((planet) => ({ planet, weekday: REMEDY_WEEKDAY[planet], text: lt(REMEDY[planet]) }));
 
   // ── Lucky profile ──
@@ -332,5 +381,6 @@ export function buildReport(input: PersonInput): ReportData {
     remedies,
     lucky,
     auspiciousDates: festivals,
+    ...(input.answers ? { personal: personalize(input.answers) } : {}),
   };
 }

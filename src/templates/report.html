@@ -363,6 +363,11 @@ td.num, th.num { text-align: center; }
 .mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--mc); border-radius: 1.6mm; padding: 1.8mm 2.8mm 2.2mm; }
 .mnote h5 { font-size: 8.8pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.4mm; }
 .mnote p { font-size: calc(7.9pt * var(--ps)); }
+.foryou { display: inline-block; vertical-align: 2pt; margin-left: 2mm; padding: 0.3mm 2.2mm; border-radius: 3mm; background: var(--accent); color: #fff; font-size: 7pt; font-weight: 700; letter-spacing: 0.02em; }
+.strip .cell.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
+.strip .mh.key { font-weight: 700; color: #B8860B; }
+.legend .keynote { margin-right: auto; color: #B8860B; }
+.mnote.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
 .mnote.r1 { --mc: #E8A99F; }
 .mnote.r2 { --mc: #F3CFA6; }
 .mnote.r3 { --mc: #E8D9A6; }
@@ -598,13 +603,14 @@ td.num, th.num { text-align: center; }
     <h2>{{labels.monthStrip}}</h2>
     <div class="strip">
       <span></span>
-      {{#each strip.months}}<span class="mh">{{this}}</span>{{/each}}
+      {{#each strip.months}}<span class="mh{{#if key}} key{{/if}}">{{name}}</span>{{/each}}
       {{#each strip.rows}}
       <span class="rowname" style="color:{{accent}}">{{title}}</span>
-      {{#each cells}}<span class="cell" style="background:{{color}}">{{n}}</span>{{/each}}
+      {{#each cells}}<span class="cell{{#if key}} key{{/if}}" style="background:{{color}}">{{n}}</span>{{/each}}
       {{/each}}
     </div>
     <div class="legend">
+      {{#if strip.keyNote}}<span class="lt keynote">{{strip.keyNote}}</span>{{/if}}
       <span class="lt">{{labels.legendLow}}</span>
       {{#each strip.legend}}<span class="cell" style="background:{{color}}">{{n}}</span>{{/each}}
       <span class="lt">{{labels.legendHigh}}</span>
@@ -622,7 +628,7 @@ td.num, th.num { text-align: center; }
   {{#each outlookWork}}
   <article class="card outlook" style="--accent:{{accent}}">
     <div class="outlook-head">
-      <h2>{{title}}</h2>
+      <h2>{{title}}{{#if forYou}} <span class="foryou">{{forYou}}</span>{{/if}}</h2>
       <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
     </div>
     <p class="summary">{{summary}}</p>
@@ -645,7 +651,7 @@ td.num, th.num { text-align: center; }
   {{#each outlookLife}}
   <article class="card outlook" style="--accent:{{accent}}">
     <div class="outlook-head">
-      <h2>{{title}}</h2>
+      <h2>{{title}}{{#if forYou}} <span class="foryou">{{forYou}}</span>{{/if}}</h2>
       <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
     </div>
     <p class="summary">{{summary}}</p>
@@ -669,7 +675,7 @@ td.num, th.num { text-align: center; }
   <article class="card outlook" style="--accent:{{love.accent}}">
     <div class="outlook-head">
       <div>
-        <h2>{{love.title}}</h2>
+        <h2>{{love.title}}{{#if love.forYou}} <span class="foryou">{{love.forYou}}</span>{{/if}}</h2>
         <div class="adults">{{labels.adultsNote}}</div>
       </div>
       <div class="rating"><span class="txt">{{love.ratingText}}</span>{{#each love.dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
@@ -687,7 +693,7 @@ td.num, th.num { text-align: center; }
     <h2>{{labels.monthNotes}}</h2>
     <div class="notes-grid">
       {{#each monthNotes}}
-      <div class="mnote r{{rating}}"><h5>{{month}}</h5><p>{{text}}</p></div>
+      <div class="mnote r{{rating}}{{#if key}} key{{/if}}"><h5>{{month}}</h5><p>{{text}}</p></div>
       {{/each}}
     </div>
   </section>

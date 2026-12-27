@@ -224,6 +224,15 @@ export interface ReportMeta {
   ayanamsa: { system: 'lahiri'; degrees: number };
 }
 
+/** What the visitor told the quiz. All optional; the report is complete without it. */
+export interface Personalization {
+  /** The life area they most want to know about; null for "just guide me". */
+  focus: OutlookCategory | null;
+  second: OutlookCategory | null;
+  /** 1–12, or null. */
+  keyMonth: number | null;
+}
+
 export interface ReportData {
   meta: ReportMeta;
   person: Person;
@@ -238,6 +247,7 @@ export interface ReportData {
   remedies: Remedy[];
   lucky: LuckyProfile;
   auspiciousDates: AuspiciousDate[];
+  personal?: Personalization;
 }
 
 // ───────────────────────── Validation ─────────────────────────
@@ -288,6 +298,13 @@ export function validateReport(data: ReportData): void {
   const rp = data.year.rashiPhala;
   for (const [k, v] of Object.entries({ aayam: rp.aayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
     if (!Number.isFinite(v) || v < 0 || v > 14) problems.push(`year.rashiPhala.${k} must be a number from 0 to 14`);
+  }
+
+  const pers = data.personal;
+  if (pers) {
+    if (pers.keyMonth !== null && !(Number.isInteger(pers.keyMonth) && pers.keyMonth >= 1 && pers.keyMonth <= 12)) {
+      problems.push('personal.keyMonth must be 1–12 or null');
+    }
   }
 
   if (problems.length > 0) {

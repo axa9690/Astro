@@ -98,6 +98,8 @@ export interface OutlookCard {
   months: string[];
   cautionLabel: string;
   caution: string;
+  /** "For you" tag when this is the visitor's chosen area, else empty. */
+  forYou: string;
 }
 
 export interface RemedyItem {
@@ -126,11 +128,12 @@ export interface ViewModel {
     note: string;
   };
   strip: {
-    months: string[];
-    rows: { title: string; accent: string; cells: { n: Rating; color: string }[] }[];
+    months: { name: string; key: boolean }[];
+    keyNote: string;
+    rows: { title: string; accent: string; cells: { n: Rating; color: string; key: boolean }[] }[];
     legend: { n: number; color: string }[];
   };
-  monthNotes: { month: string; text: string; rating: Rating }[];
+  monthNotes: { month: string; text: string; rating: Rating; key: boolean }[];
   /** Null when the person is under 21: the whole section is then left out. */
   love: OutlookCard | null;
   cover: {
@@ -374,6 +377,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
       months: p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
       cautionLabel: labels.caution,
       caution: p.caution[lang],
+      forYou: data.personal && (data.personal.focus === key || data.personal.second === key) ? labels.forYou : '',
     };
   };
 
@@ -422,19 +426,21 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
   // ── 12-month strip and notes ──
   const showLove = isAdult(data.person.birth.date, opts.asOf ?? todayIso());
   const stripCategories: OutlookCategory[] = ['career', 'finances', 'health', 'relationships', ...(showLove ? (['love'] as const) : [])];
+  const keyMonth = data.personal?.keyMonth ?? null;
   const strip = {
-    months: Array.from({ length: 12 }, (_, i) => monthName(i + 1, lang)),
+    months: Array.from({ length: 12 }, (_, i) => ({ name: monthName(i + 1, lang), key: keyMonth === i + 1 })),
+    keyNote: keyMonth ? labels.keyMonthNote : '',
     rows: stripCategories.map((key) => ({
       title: labels[key],
       accent: CATEGORY_ACCENT[key],
-      cells: data.predictions[key].monthly.map((n) => ({ n, color: heat(n) })),
+      cells: data.predictions[key].monthly.map((n, i) => ({ n, color: heat(n), key: keyMonth === i + 1 })),
     })),
     legend: ([1, 2, 3, 4, 5] as const).map((n) => ({ n, color: heat(n) })),
   };
   // A month's overall mood is the average of the categories shown, rounded.
   const monthNotes = data.monthThemes.map((theme, i) => {
     const avg = stripCategories.reduce((s, k) => s + (data.predictions[k].monthly[i] ?? 3), 0) / stripCategories.length;
-    return { month: monthLongName(i + 1, lang), text: theme[lang], rating: Math.max(1, Math.min(5, Math.round(avg))) as Rating };
+    return { month: monthLongName(i + 1, lang), text: theme[lang], rating: Math.max(1, Math.min(5, Math.round(avg))) as Rating, key: keyMonth === i + 1 };
   });
 
   return {

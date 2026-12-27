@@ -17,7 +17,8 @@ Node 20+, TypeScript (strict), `tsx` to run, Playwright Chromium for HTML→PDF,
 - `src/templates/report.html` — the 7-page A4 template (gold frame, corner ornament symbol). Shared pieces live in `src/templates/partials/` (`frame`, `head`, `foot`), auto-registered by the generator.
 - `src/generate-pdf.ts` — CLI + `generateReportPdf()` API.
 - `src/engine/` — person details → `ReportData`: `ephemeris.ts` (astronomy-engine, Lahiri, lagna, ingresses, timezones), `panchang.ts`, `dasha.ts`, `predict.ts` (monthly ratings), `content.ts` + `lore.ts` + `names.ts` (4-language text), `build-report.ts` (`buildReport(PersonInput)`).
-- `src/server/` — outer layer: `index.ts` (http server) + `form.html` (intake form).
+- `src/server/` — outer layer: `index.ts` (http server) + `form.html` (plain intake form, served at `/classic`).
+- `src/site/` — the website: static vanilla JS (`index.html`, `site.css`, `site.js`, `questions.json`, `fonts/`), no build step. One question per screen, adaptive flow (`computeFlow` in `site.js`), last step = birth details form. Served by the server from an allow-list of files; `/` is the site.
 
 ## Mock-first workflow
 1. Edit `mock-chart.json` / the types, run `npm run typecheck`.
@@ -57,6 +58,13 @@ Strict TS, no `any`, small pure functions, no globals. Validate input at the edg
 
 ## Using it as a module
 Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data, lang, opts)` validates, renders and returns `{ pdf, html, pages, warnings }`; `renderPanchangamPdfs(data, langs)` shares one browser; `generateReportPdf(browser, …)` for batches. Consumers import `ReportData` from the same entry. Verify with `npm run smoke`. Install elsewhere as a local dependency (`npm i ../panchangam-pdf`); the consumer needs `tsx` or a TS build step.
+
+## Website (quiz → PDF)
+- English only for now; the question bank is `src/site/questions.json` (all text in one place, so other languages can follow). Max 10 steps: 9 questions + details form. Every question has "Prefer not to say".
+- Under-21 never sees love: choosing love + age under 21 switches the flow to family, with a short explanation.
+- The browser posts the details plus `answers` to `/api/report?format=summary` (result screen) and `/api/report` (PDF). `answers` are strictly validated (`validateAnswers` in `build-report.ts`) and only change emphasis: "For you" tag on the chosen area, outlined key month, number of remedies. They never change the astrology.
+- Never use `innerHTML` with user or answer text in `site.js`; text goes through `textContent`. CSP is `script-src 'self'`.
+- Test: `npm run serve`, open `/`, run the whole quiz at phone, tablet and desktop sizes.
 
 ## Outer layer (person → PDF)
 - `npm run serve` (PORT, HOST env; default 127.0.0.1:3000). `POST /api/report` takes JSON `{language, name, gender, birthDate, birthTime, placeName, latitude, longitude, timeZone, chartStyle, contact?}` and returns the PDF; `?format=json` returns the computed `ReportData`.
