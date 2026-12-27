@@ -15,6 +15,7 @@ import {
   signIndex,
   type Dignity,
 } from './astro';
+import type { LocalizedText } from './types/report';
 import { northIndianChartSvg, southIndianChartSvg, type ChartInput } from './chart-svg';
 import type { FontSetup } from './fonts';
 import {
@@ -109,11 +110,10 @@ export interface OutlookCard {
   key: OutlookCategory;
   title: string;
   accent: string;
-  /** Inline SVG (constant markup, no user text): five circles, `rating` of them filled. */
-  dotsSvg: string;
-  ratingText: string;
-  why: string[];
-  control: string;
+  /** Natal foundation, 2027 timing and practical guidance, each a short list of sentences. */
+  foundation: string[];
+  timing: string[];
+  guidance: string[];
   relief: string;
   summary: string;
   bestMonthsLabel: string;
@@ -147,7 +147,6 @@ export interface ViewModel {
     heading: string;
     rashiLine: string;
     bars: { label: string; value: number; pct: number; tone: 'good' | 'cost' | 'honour' | 'warn' }[];
-    note: string;
   };
   strip: {
     months: { name: string; key: boolean }[];
@@ -155,7 +154,7 @@ export interface ViewModel {
     rows: { title: string; accent: string; cells: { n: Rating; color: string; key: boolean }[] }[];
     legend: { n: number; color: string }[];
   };
-  monthNotes: { month: string; score: string; parts: NotePart[]; rating: Rating; key: boolean }[];
+  monthNotes: { month: string; parts: NotePart[]; key: boolean }[];
   /** Null when the person is under 21: the whole section is then left out. */
   love: OutlookCard | null;
   cover: {
@@ -185,8 +184,10 @@ export interface ViewModel {
     gemstone: string;
     direction: string;
   };
-  /** Two columns of dates, so the list is half as tall. */
-  auspicious: { date: string; weekday: string; label: string }[][];
+  /** Favourable days (muhurtham), grouped by purpose. */
+  muhurtham: { title: string; rows: { date: string; weekday: string; detail: string; special: string }[] }[];
+  muhurthamNote: string;
+  closing: string;
   footer: { name: string; sample: string };
 }
 
@@ -231,18 +232,8 @@ export interface BuildOptions {
   chartStyle?: ChartStyle;
   /** Date used for the 21+ check, "YYYY-MM-DD". Defaults to today. */
   asOf?: string;
-}
-
-/** Whole-number score, always "N/5". */
-const scoreText = (rating: number): string => `${Math.max(1, Math.min(5, Math.round(rating)))}/5`;
-
-/** Five circles in one SVG, so the score text and the dots never mix in the PDF text layer. */
-function dotsSvg(rating: number, color: string): string {
-  const on = Math.max(0, Math.min(5, Math.round(rating)));
-  const circles = [0, 1, 2, 3, 4]
-    .map((i) => `<circle cx="${6 + i * 12}" cy="6" r="4.4" fill="${i < on ? color : 'none'}" stroke="${color}" stroke-width="1.2"/>`)
-    .join('');
-  return `<svg class="dots" viewBox="0 0 60 12" width="17mm" height="3.4mm" aria-hidden="true" focusable="false">${circles}</svg>`;
+  /** Per page number: 0 = full text; higher levels print fewer lines, used when that page would overflow. */
+  compact?: Readonly<Record<number, number>>;
 }
 
 export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions): ViewModel {
@@ -314,7 +305,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     { label: labels.paksha, value: bp.paksha[lang] },
     { label: labels.tithi, value: bp.tithi[lang] },
     { label: labels.vara, value: bp.vara[lang] },
-    { label: labels.nakshatra, value: nakName(moonNak) },
+    { label: labels.birthStar, value: nakName(moonNak) },
     { label: labels.yoga, value: bp.yoga[lang] },
     { label: labels.karana, value: bp.karana[lang] },
   ];
@@ -397,20 +388,30 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
   const nodesDasha = { nodes: data.facts?.nodes[lang] ?? '', dasha: data.facts?.dasha[lang] ?? '' };
 
   // ── Outlook cards ──
-  const outlook = (key: OutlookCategory): OutlookCard => {
+  // Pages with three cards keep the two most important lines of each block; pages with two keep them all.
+  // Telugu and Tamil run longer than English at the same size, so they keep fewer lines per block.
+  // The generator raises `compact` one step at a time while a page would clip; each step removes a few lines.
+  const tight = lang === 'te' || lang === 'ta';
+  const outlook = (key: OutlookCategory, short = false): OutlookCard => {
+    const level = opts.compact?.[short || key === 'health' || key === 'relationships' ? 5 : 4] ?? 0;
     const p = data.predictions[key];
+    // Lines kept per block: [foundation, timing, guidance] for a full card and for a short card (page 5 with three cards).
+    const base: readonly [number, number, number] = short ? (key === 'love' ? [1, 1, 1] : [tight ? 1 : 2, tight ? 1 : 2, 1]) : [3, 3, tight ? 1 : 2];
+    const steps: readonly (readonly [number, number, number])[] = [[0, 0, 1], [0, 1, 1], [1, 1, 1], [1, 2, 1], [2, 2, 1], [2, 2, 1]]; // cumulative removals
+    const removed = steps[Math.min(level, steps.length) - 1];
+    const keep = (i: 0 | 1 | 2): number => Math.max(i === 1 && short ? 0 : 1, base[i] - (removed ? removed[i] : 0));
+    const lines = (list: readonly LocalizedText[] | undefined, n: number): string[] => (list ?? []).slice(0, n).map((x) => x[lang]);
     return {
       key,
       title: labels[key],
       accent: CATEGORY_ACCENT[key],
-      dotsSvg: dotsSvg(p.rating, CATEGORY_ACCENT[key]),
-      ratingText: `${labels.outlookRating} ${scoreText(p.rating)}`,
-      why: (p.why ?? []).map((w) => w[lang]),
-      control: p.control?.[lang] ?? '',
-      relief: p.relief?.[lang] ?? '',
+      foundation: lines(p.insight?.foundation, keep(0)),
+      timing: lines(p.insight?.timing, keep(1)),
+      guidance: lines(p.insight?.guidance, keep(2)),
+      relief: short || level >= 5 ? '' : p.relief?.[lang] ?? '',
       summary: p.summary[lang],
       bestMonthsLabel: labels.bestMonths,
-      months: p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
+      months: short && level >= 2 ? [] : p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
       cautionLabel: labels.caution,
       caution: p.caution[lang],
       forYou: data.personal && (data.personal.focus === key || data.personal.second === key) ? labels.forYou : '',
@@ -434,10 +435,28 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     direction: data.lucky.direction[lang],
   };
 
-  const auspicious = data.auspiciousDates.map((a) => {
-    const d = parseIsoDate(a.date);
-    return { date: formatDate(d, lang), weekday: formatWeekdayShort(d, lang), label: a.label[lang] };
-  });
+  const purposes = [
+    ['work', labels.muhurthamWork],
+    ['invest', labels.muhurthamInvest],
+    ['travel', labels.muhurthamTravel],
+    ['decide', labels.muhurthamDecide],
+  ] as const;
+  const specialLabel = { sarvarthaSiddhi: labels.specialSarvartha, guruPushya: labels.specialGuruPushya, raviPushya: labels.specialRaviPushya } as const;
+  const muhurtham = purposes.map(([purpose, title]) => ({
+    title,
+    rows: data.muhurtham
+      .filter((m) => m.purpose === purpose)
+      .slice(0, tight || (opts.compact?.[7] ?? 0) >= 1 ? 2 : 3)
+      .map((m) => {
+        const d = parseIsoDate(m.date);
+        return {
+          date: formatDate(d, lang),
+          weekday: formatWeekdayShort(d, lang),
+          detail: `${m.tithi[lang]}, ${m.nakshatra[lang]}, ${m.yoga[lang]}`,
+          special: m.special ? specialLabel[m.special] : '',
+        };
+      }),
+  }));
 
   // ── Rashi phala (Aadayam / Vyayam / Raja Pujyam / Avamanam) ──
   const rp = data.year.rashiPhala;
@@ -456,7 +475,6 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
       bar(labels.rajapujyam, rp.rajapujyam, 'honour'),
       bar(labels.avamanam, rp.avamanam, 'warn'),
     ],
-    note: rp.isPlaceholder ? labels.placeholderNote : '',
   };
 
   // ── 12-month strip and notes ──
@@ -473,12 +491,8 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     })),
     legend: ([1, 2, 3, 4, 5] as const).map((n) => ({ n, color: heat(n) })),
   };
-  // A month's overall mood is the average of the categories shown, rounded.
-  const noteCategories: OutlookCategory[] = ['career', 'finances', 'health', 'relationships'];
   const monthNotes = data.monthThemes.map((theme, i) => {
-    const avg = noteCategories.reduce((s, k) => s + (data.predictions[k].monthly[i] ?? 3), 0) / noteCategories.length;
-    const rating = Math.max(1, Math.min(5, Math.round(avg))) as Rating;
-    return { month: monthLongName(i + 1, lang), score: scoreText(rating), parts: noteParts(theme[lang]), rating, key: keyMonth === i + 1 };
+    return { month: monthLongName(i + 1, lang), parts: noteParts(theme[lang]), key: keyMonth === i + 1 };
   });
 
   return {
@@ -495,7 +509,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     glance,
     strip,
     monthNotes,
-    love: showLove ? outlook('love') : null,
+    love: showLove ? outlook('love', true) : null,
     cover,
     profile,
     chart,
@@ -505,10 +519,12 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     nodesDasha,
     deep,
     outlookWork: [outlook('career'), outlook('finances')],
-    outlookLife: [outlook('health'), outlook('relationships')],
+    outlookLife: [outlook('health', showLove), outlook('relationships', showLove)],
     remedies,
     lucky,
-    auspicious: [auspicious.slice(0, Math.ceil(auspicious.length / 2)), auspicious.slice(Math.ceil(auspicious.length / 2))],
+    muhurtham,
+    muhurthamNote: labels.muhurthamNote,
+    closing: labels.closingBlessing,
     footer: { name, sample: data.meta.isSample ? labels.sampleNote : '' },
   };
 }

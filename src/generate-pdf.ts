@@ -32,7 +32,11 @@ export interface RenderOptions {
   chartStyle?: ChartStyle;
   /** "YYYY-MM-DD" used for the 21+ check on the love section. Defaults to today. */
   asOf?: string;
+  /** Starting compaction level per page number (0 = full text). Raised automatically when a page overflows. */
+  compact?: Readonly<Record<number, number>>;
 }
+
+const MAX_COMPACT = 6;
 
 export interface RenderResult {
   pdf: Buffer;
@@ -48,6 +52,7 @@ export async function renderHtml(data: ReportData, lang: Lang, opts: RenderOptio
     fonts,
     ...(opts.chartStyle ? { chartStyle: opts.chartStyle } : {}),
     ...(opts.asOf ? { asOf: opts.asOf } : {}),
+    ...(opts.compact ? { compact: opts.compact } : {}),
   });
   const hbs = Handlebars.create();
   for (const file of await readdir(PARTIALS_DIR)) {
@@ -77,6 +82,24 @@ export async function generateReportPdf(
   data: ReportData,
   lang: Lang,
   opts: RenderOptions = {},
+): Promise<RenderResult> {
+  // Text length varies with the chart and the language. A page that would clip is retried with fewer lines on that page only.
+  const compact: Record<number, number> = { ...(opts.compact ?? {}) };
+  let result = await renderOnce(browser, data, lang, { ...opts, compact });
+  for (let round = 0; round < MAX_COMPACT; round++) {
+    const clipped = [...result.warnings.join('\n').matchAll(/Page (\d+) content overflows/g)].map((m) => Number(m[1]));
+    if (clipped.length === 0) break;
+    for (const n of clipped) compact[n] = (compact[n] ?? 0) + 1;
+    result = await renderOnce(browser, data, lang, { ...opts, compact });
+  }
+  return result;
+}
+
+async function renderOnce(
+  browser: Browser,
+  data: ReportData,
+  lang: Lang,
+  opts: RenderOptions,
 ): Promise<RenderResult> {
   const mode = opts.fontMode ?? 'embedded';
   const html = await renderHtml(data, lang, opts);

@@ -24,7 +24,7 @@ const LABEL_TEXT = {
   ),
   preparedFor: t('Prepared for', 'తయారైనది', 'तैयार किया गया', 'தயாரிக்கப்பட்டது'),
   samvatsaraSuffix: t('Nama Samvatsaram', 'నామ సంవత్సరం', 'नाम संवत्सर', 'ஆண்டு'),
-  ugadi: t('Ugadi', 'ఉగాది', 'उगादी', 'உகாதி'),
+  ugadi: t('New Year', 'ఉగాది', 'उगादी', 'உகாதி'),
   rajaLine: t('King of the year: {planet}', 'సంవత్సర రాజు: {planet}', 'वर्ष के राजा: {planet}', 'ஆண்டின் ராஜா: {planet}'),
   yearTheme: t('Your 2027 theme', 'మీ 2027 సారాంశం', 'आपके 2027 का सार', 'உங்கள் 2027 சாரம்'),
 
@@ -41,6 +41,8 @@ const LABEL_TEXT = {
   lagnaShort: t('Zodiac sign', 'లగ్న రాశి', 'लग्न राशि', 'லக்ன ராசி'),
   rashi: t('Rashi (Moon sign)', 'రాశి (చంద్ర రాశి)', 'राशि (चंद्र राशि)', 'ராசி (சந்திர ராசி)'),
   nakshatra: t('Nakshatra', 'నక్షత్రం', 'नक्षत्र', 'நட்சத்திரம்'),
+  /** Label of the Nakshatra tile in the Birth Panchangam grid (the profile card keeps "Nakshatra"). */
+  birthStar: t('Birth Star', 'నక్షత్రం', 'नक्षत्र', 'நட்சத்திரம்'),
   pada: t('Pada', 'పాదం', 'चरण', 'பாதம்'),
   starLord: t('Star lord', 'నక్షత్రాధిపతి', 'नक्षत्र स्वामी', 'நட்சத்திர அதிபதி'),
   ayanamsa: t('Ayanamsa', 'అయనాంశ', 'अयनांश', 'அயனாம்சம்'),
@@ -60,13 +62,13 @@ const LABEL_TEXT = {
   chartCenter: t('Rashi', 'రాశి', 'राशि', 'ராசி'),
 
   birthPanchangam: t('Birth Panchangam', 'జన్మ పంచాంగం', 'जन्म पंचांग', 'பிறப்பு பஞ்சாங்கம்'),
-  samvatsara: t('Samvatsara', 'సంవత్సరం', 'संवत्सर', 'ஆண்டு'),
-  masa: t('Masa', 'మాసం', 'मास', 'மாதம்'),
-  paksha: t('Paksha', 'పక్షం', 'पक्ष', 'பட்சம்'),
-  tithi: t('Tithi', 'తిథి', 'तिथि', 'திதி'),
-  vara: t('Vara', 'వారం', 'वार', 'கிழமை'),
-  yoga: t('Yoga', 'యోగం', 'योग', 'யோகம்'),
-  karana: t('Karana', 'కరణం', 'करण', 'கரணம்'),
+  samvatsara: t('Vedic Year', 'సంవత్సరం', 'संवत्सर', 'ஆண்டு'),
+  masa: t('Lunar Month', 'మాసం', 'मास', 'மாதம்'),
+  paksha: t('Lunar Fortnight', 'పక్షం', 'पक्ष', 'பட்சம்'),
+  tithi: t('Lunar Day', 'తిథి', 'तिथि', 'திதி'),
+  vara: t('Weekday', 'వారం', 'वार', 'கிழமை'),
+  yoga: t('Sun-Moon Yoga', 'యోగం', 'योग', 'யோகம்'),
+  karana: t('Half Lunar Day', 'కరణం', 'करण', 'கரணம்'),
 
   planetaryPositions: t('Planetary Positions (Nirayana)', 'గ్రహ స్థితులు (నిరయన)', 'ग्रह स्थिति (निरयन)', 'கிரக நிலைகள் (நிரயனம்)'),
   thPlanet: t('Planet', 'గ్రహం', 'ग्रह', 'கிரகம்'),
@@ -114,12 +116,6 @@ const LABEL_TEXT = {
   vyayam: t('Vyayam (expense)', 'వ్యయం', 'व्यय', 'செலவு'),
   rajapujyam: t('Raja Pujyam (honour)', 'రాజపూజ్యం', 'राजपूज्य', 'ராஜபூஜ்யம்'),
   avamanam: t('Avamanam (disrespect)', 'అవమానం', 'अवमान', 'அவமானம்'),
-  placeholderNote: t(
-    'Sample values. Replace with the figures for your Moon sign from the 2027 Ugadi Panchangam.',
-    'ఇవి నమూనా విలువలు. 2027 ఉగాది పంచాంగం నుండి మీ చంద్ర రాశి విలువలతో మార్చండి.',
-    'ये नमूना मान हैं। 2027 के उगादी पंचांग से अपनी चंद्र राशि के मान डालें।',
-    'இவை மாதிரி மதிப்புகள். 2027 உகாதி பஞ்சாங்கத்திலிருந்து உங்கள் சந்திர ராசிக்கான மதிப்புகளை இடவும்.',
-  ),
   rashiLine: t('For {rashi} rashi', '{rashi} రాశి వారికి', '{rashi} राशि के लिए', '{rashi} ராசிக்கு'),
 
   monthStrip: t('2027 Month by Month', '2027 నెలవారీ ఫలితం', '2027 माह-दर-माह', '2027 மாதவாரி பலன்'),
@@ -128,7 +124,6 @@ const LABEL_TEXT = {
   legendLow: t('Challenging', 'కఠినం', 'कठिन', 'சவால்'),
   legendHigh: t('Excellent', 'అద్భుతం', 'उत्तम', 'மிகச் சிறப்பு'),
   monthNotes: t('What each month brings (houses counted from your Moon sign)', 'ప్రతి నెల ఏమి తెస్తుంది (భావాలు మీ చంద్ర రాశి నుండి లెక్క)', 'हर महीना क्या लाता है (भाव आपकी चंद्र राशि से गिने गए)', 'ஒவ்வொரு மாதமும் தருவது (பாவங்கள் உங்கள் சந்திர ராசியிலிருந்து)'),
-  outlookRating: t('Outlook', 'ఫలితం', 'फल', 'பலன்'),
   bestMonths: t('Best months', 'అనుకూల నెలలు', 'अनुकूल महीने', 'நல்ல மாதங்கள்'),
   caution: t('Watch out', 'జాగ్రత్త', 'सावधानी', 'கவனம்'),
   scoreNote: t(
@@ -137,8 +132,9 @@ const LABEL_TEXT = {
     'अंकों को कैसे पढ़ें: हर महीने का अंक आपकी चंद्र राशि से गुरु और शनि के भाव, और मंगल, राहु, केतु व दशा के समायोजन से तय होता है। 4 या 5 कदम उठाने का अच्छा समय, 1 या 2 सावधानी, 3 स्थिर महीना।',
     'எண்களை எப்படிப் படிப்பது: குரு, சனி உங்கள் சந்திர ராசியிலிருந்து இருக்கும் பாவங்கள், செவ்வாய், ராகு, கேது, தசை ஆகியவற்றால் சரிசெய்யப்பட்டு ஒவ்வொரு மாதமும் மதிப்பிடப்படுகிறது. 4 அல்லது 5 செயல்பட நல்ல நேரம், 1 அல்லது 2 கவனம், 3 சீரான மாதம்.',
   ),
-  whyTitle: t('Why: the planets and their timing (houses counted from your Moon sign)', 'ఎందుకు: గ్రహాలు, వాటి సమయం (భావాలు మీ చంద్ర రాశి నుండి లెక్క)', 'क्यों: ग्रह और उनका समय (भाव आपकी चंद्र राशि से गिने गए)', 'ஏன்: கிரகங்களும் அவற்றின் நேரமும் (பாவங்கள் உங்கள் சந்திர ராசியிலிருந்து)'),
-  controlTitle: t('Within your control', 'మీ చేతుల్లో ఉన్నది', 'आपके हाथ में', 'உங்கள் கையில் உள்ளது'),
+  blockFoundation: t('What your birth chart shows', 'మీ జాతకం ఏం చెబుతోంది', 'आपकी जन्म कुंडली क्या दिखाती है', 'உங்கள் ஜாதகம் என்ன சொல்கிறது'),
+  blockTiming: t('How 2027 plays out', '2027లో ఎలా సాగుతుంది', '2027 में क्या होगा', '2027-ல் எப்படி நடக்கும்'),
+  blockGuidance: t('What to do about it', 'ఏం చేయాలి', 'आप क्या करें', 'என்ன செய்யலாம்'),
   reliefTitle: t('When it eases', 'ఉపశమనం ఎప్పుడు', 'राहत कब', 'நிவாரணம் எப்போது'),
   timelineTitle: t('The planets at work in 2027: cause, effect, timing', '2027లో గ్రహాల పని: కారణం, ఫలితం, సమయం', '2027 में ग्रहों का कार्य: कारण, प्रभाव, समय', '2027-இல் கிரகங்கள்: காரணம், விளைவு, நேரம்'),
   colPeriod: t('Period', 'కాలం', 'अवधि', 'காலம்'),
@@ -154,7 +150,7 @@ const LABEL_TEXT = {
 
   remedies: t('Key Remedies', 'ముఖ్య పరిహారాలు', 'प्रमुख उपाय', 'முக்கிய பரிகாரங்கள்'),
   luckyDays: t(
-    'Subha Suchanalu & Subha Vaaralu',
+    'Lucky Indicators & Favourable Days',
     'శుభ సూచనలు, శుభ వారాలు',
     'शुभ संकेत और शुभ वार',
     'சுப அடையாளங்கள், சுப கிழமைகள்',
@@ -164,7 +160,22 @@ const LABEL_TEXT = {
   luckyColors: t('Lucky colours', 'శుభ రంగులు', 'शुभ रंग', 'அதிர்ஷ்ட நிறங்கள்'),
   gemstone: t('Gemstone', 'రత్నం', 'रत्न', 'ரத்தினம்'),
   direction: t('Direction', 'దిక్కు', 'दिशा', 'திசை'),
-  auspiciousDates: t('Auspicious Dates 2027', '2027 శుభ తేదీలు', '2027 की शुभ तिथियाँ', '2027 சுப நாட்கள்'),
+  auspiciousDates: t('Auspicious Dates (Muhurtham) 2027', '2027 శుభ ముహూర్త తేదీలు', '2027 के शुभ मुहूर्त', '2027 சுப முகூர்த்த நாட்கள்'),
+  muhurthamWork: t('Starting new work', 'కొత్త పని ప్రారంభం', 'नया कार्य आरंभ', 'புதிய பணி தொடக்கம்'),
+  muhurthamInvest: t('Money and big purchases', 'పెట్టుబడులు, పెద్ద కొనుగోళ్లు', 'निवेश और बड़ी खरीद', 'முதலீடு, பெரிய கொள்முதல்'),
+  muhurthamTravel: t('Travel', 'ప్రయాణం', 'यात्रा', 'பயணம்'),
+  muhurthamDecide: t('Big decisions', 'ముఖ్య నిర్ణయాలు, ఒప్పందాలు', 'बड़े निर्णय और समझौते', 'முக்கிய முடிவுகள், ஒப்பந்தங்கள்'),
+  specialSarvartha: t('Sarvartha Siddhi', 'సర్వార్థ సిద్ధి', 'सर्वार्थ सिद्धि', 'சர்வார்த்த சித்தி'),
+  specialGuruPushya: t('Guru Pushya', 'గురు పుష్య', 'गुरु पुष्य', 'குரு புஷ்யம்'),
+  specialRaviPushya: t('Ravi Pushya', 'రవి పుష్య', 'रवि पुष्य', 'ரவி புஷ்யம்'),
+  muhurthamNote: t(
+    'Chosen from the Tithi (lunar day), Nakshatra (star) and Yoga at sunrise at your birth place, to suit your birth star and Moon sign. Please confirm the exact muhurtham time with a priest or a printed Panchangam.',
+    'మీ జన్మ స్థలంలో సూర్యోదయ సమయంలోని తిథి, నక్షత్రం, యోగం ఆధారంగా, మీ జన్మ నక్షత్రం, చంద్ర రాశికి అనుకూలంగా ఎంచిన రోజులు. ఖచ్చితమైన ముహూర్త సమయాన్ని పురోహితుడు లేదా ముద్రిత పంచాంగంతో నిర్ధారించుకోండి.',
+    'आपके जन्म स्थान पर सूर्योदय के समय की तिथि, नक्षत्र और योग से, आपके जन्म नक्षत्र और चंद्र राशि के अनुकूल चुने गए दिन। सटीक मुहूर्त का समय पुरोहित या छपे पंचांग से पक्का कर लें।',
+    'உங்கள் பிறந்த இடத்தில் சூரிய உதய நேரத்தின் திதி, நட்சத்திரம், யோகம் ஆகியவற்றின் அடிப்படையில், உங்கள் ஜன்ம நட்சத்திரம், சந்திர ராசிக்கு ஏற்றவாறு தேர்ந்தெடுக்கப்பட்ட நாட்கள். துல்லியமான முகூர்த்த நேரத்தை புரோகிதர் அல்லது அச்சிட்ட பஞ்சாங்கத்தில் உறுதிசெய்யுங்கள்.',
+  ),
+
+  closingBlessing: t('Sarve jana Sukhino bavanthu', 'సర్వే జనాః సుఖినో భవంతు', 'सर्वे जनाः सुखिनो भवन्तु', 'ஸர்வே ஜனா: ஸுகினோ பவந்து'),
 
   disclaimerTitle: t('Please note', 'గమనిక', 'ध्यान दें', 'குறிப்பு'),
   disclaimer: t(

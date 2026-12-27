@@ -130,7 +130,8 @@ function setChrome(step, showBack) {
   }
 }
 let toastTimer = 0;
-function toast(text, ms = 1500) {
+const TOAST_MS = 4000;
+function toast(text, ms = TOAST_MS) {
   const el = $('reaction');
   el.textContent = text;
   el.classList.add('show');
@@ -207,7 +208,7 @@ function commit(id, q, value) {
   if (id === 'focus' || id === 'age' || id === 'guide.decision') delete state.answers.second; // its options depend on these
   state.busy = true;
   const text = value === 'skip' ? 'Of course. We will go on.' : reactionFor(id, q, value);
-  toast(text, 1700);
+  toast(text);
   setTimeout(() => { state.busy = false; next(); }, reduceMotion ? 300 : 950);
 }
 
@@ -249,11 +250,24 @@ function details() {
   state.screen = 'details';
   state.step = STEPS - 1;
   setChrome(STEPS, true);
-  const today = new Date().toISOString().slice(0, 10);
-  const field = (label, input, hint) => [h('label', { for: input.id }, label), input, hint ? h('div', { class: 'hint' }, hint) : null];
+  const field = (label, input, hint) => [h('label', { for: input.id }, label), input, hint ? h('div', { class: 'hint', id: input.id === 'f-date' ? 'date-hint' : undefined }, hint) : null];
   const name = h('input', { id: 'f-name', name: 'name', autocomplete: 'name', maxlength: '40', required: true, placeholder: 'Name as you want it printed' });
-  const gender = h('select', { id: 'f-gender', name: 'gender' }, h('option', { value: 'male' }, 'Male'), h('option', { value: 'female' }, 'Female'), h('option', { value: 'other' }, 'Other'));
-  const date = h('input', { id: 'f-date', name: 'birthDate', type: 'date', min: '1900-01-01', max: today, required: true });
+  // Gender: three buttons. The hidden input carries the chosen value (empty until one is picked).
+  const gender = h('input', { id: 'f-gender', name: 'gender', type: 'hidden', value: '' });
+  const genderBtns = [['male', 'Male'], ['female', 'Female'], ['other', 'Other']].map(([v, t]) =>
+    h('button', { class: 'seg-btn', type: 'button', 'data-v': v, 'aria-pressed': 'false', onclick: () => {
+      gender.value = v;
+      genderBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+      genderBox.removeAttribute('data-invalid');
+    } }, t));
+  const genderBox = h('div', { class: 'seg', role: 'group', 'aria-labelledby': 'gender-lbl' }, ...genderBtns);
+  // Date of birth: typed as DD/MM/YYYY. Slashes are added as you type; the API gets YYYY-MM-DD.
+  const date = h('input', { id: 'f-date', name: 'birthDate', type: 'text', inputmode: 'numeric', autocomplete: 'bday', maxlength: '10', placeholder: 'DD/MM/YYYY', required: true, 'aria-describedby': 'date-hint' });
+  date.addEventListener('input', () => {
+    const d = date.value.replace(/\D/g, '').slice(0, 8);
+    date.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+    date.removeAttribute('aria-invalid');
+  });
   const time = h('input', { id: 'f-time', name: 'birthTime', type: 'time', required: true });
   const place = h('input', { id: 'f-place', name: 'placeName', autocomplete: 'off', maxlength: '36', required: true, placeholder: 'Start typing your town or city', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'place-list', 'aria-expanded': 'false' });
   const lat = h('input', { id: 'f-lat', name: 'latitude', inputmode: 'decimal', required: true, placeholder: '17.385' });
@@ -324,8 +338,8 @@ function details() {
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Show my 2027');
   const form = h('form', { class: 'form', novalidate: true },
     ...field('Full name', name),
-    ...field('Gender', gender),
-    h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date)), h('div', {}, ...field('Time of birth', time, 'The exact time matters. Your Zodiac sign changes about every two hours.'))),
+    h('label', { id: 'gender-lbl' }, 'Gender'), genderBox, gender,
+    h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date, 'Day / Month / Year, for example 14/07/1990')), h('div', {}, ...field('Time of birth', time, 'The exact time matters. Your Zodiac sign changes about every two hours.'))),
     h('label', { for: 'f-place' }, 'Place of birth'), placeBox, placeNote,
     adv,
     ...field('Report language', lang),
@@ -333,7 +347,8 @@ function details() {
       h('div', { class: 'row2' }, h('div', {}, ...field('Email', email)), h('div', {}, ...field('Phone', phone))),
       h('div', { class: 'hint' }, 'We do not print or store this.')),
     errBox, h('div', { class: 'actions' }, submit), zones);
-  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, lang, email, phone }); });
+  form.addEventListener('input', () => { errBox.hidden = true; });
+  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, genderBox, lang, email, phone }); });
   const node = h('section', {}, h('h2', { class: 'q-title' }, 'Last step: your birth details'), h('p', { class: 'q-hint' }, 'Your report is made from the exact time and place you were born.'), art(KOLAM), form);
   show(node);
 }
@@ -350,12 +365,24 @@ function compactAnswers() {
   };
 }
 
+/** "DD/MM/YYYY" -> "YYYY-MM-DD", or '' when it is not a real date between 1900 and today. */
+function parseDob(text) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
+  if (!m) return '';
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (y < 1900 || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || dt.getTime() > Date.now()) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
 async function submitDetails(f) {
   f.errBox.hidden = true;
   const num = (el) => Number(el.value.trim());
   const problems = [];
   if (!f.name.value.trim()) problems.push('Please enter your name.');
-  if (!f.date.value) problems.push('Please choose your date of birth.');
+  if (!f.gender.value) { problems.push('Please choose Male, Female or Other.'); f.genderBox.setAttribute('data-invalid', 'true'); }
+  const dob = parseDob(f.date.value);
+  if (!dob) { problems.push('Please enter your date of birth as DD/MM/YYYY, for example 14/07/1990.'); f.date.setAttribute('aria-invalid', 'true'); }
   if (!f.time.value) problems.push('Please enter your time of birth.');
   if (!f.place.value.trim()) problems.push('Please enter your place of birth.');
   if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push('Please pick a city, or open "Cannot find your town?" and fill in its location.');
@@ -363,7 +390,7 @@ async function submitDetails(f) {
 
   const body = {
     language: f.lang.value, name: f.name.value.trim(), gender: f.gender.value,
-    birthDate: f.date.value, birthTime: f.time.value, placeName: f.place.value.trim(),
+    birthDate: dob, birthTime: f.time.value, placeName: f.place.value.trim(),
     latitude: num(f.lat), longitude: num(f.lon), timeZone: f.tz.value.trim(),
     contact: { email: f.email.value.trim() || undefined, phone: f.phone.value.trim() || undefined },
     answers: compactAnswers(),
@@ -419,53 +446,23 @@ function result(s, url, lang) {
   const t = s.teaser;
   const fileName = `panchangam-2027-${lang}.pdf`;
   const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
-
-  const cardSlide = (c, n) => h('div', { class: 'slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${n} of 3`, tabindex: '-1' },
-    h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), h('p', {}, c.text));
-  const lastSlide = h('div', { class: 'slide last', role: 'group', 'aria-roledescription': 'slide', 'aria-label': '3 of 3', tabindex: '-1' },
-    h('div', { class: 'tag' }, 'Your full report'),
-    h('h3', {}, t.inside.headline),
-    h('ul', { class: 'inside' }, t.inside.items.map((x) => h('li', {}, x))),
-    h('div', { class: 'actions' },
-      h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, 'Get my full report'),
-      h('a', { class: 'btn ghost', href: url, download: fileName }, 'Download PDF')));
-  const slides = [cardSlide(t.strongest, 1), cardSlide(t.opportunity, 2), lastSlide];
-
-  const track = h('div', { class: 'track' }, ...slides);
-  const pips = slides.map((_, i) => h('button', { class: 'pip', type: 'button', 'aria-label': `Go to card ${i + 1} of 3`, 'aria-current': i === 0 ? 'true' : 'false', onclick: () => go(i) }));
-  const prev = h('button', { class: 'nav', type: 'button', 'aria-label': 'Previous card', onclick: () => go(index() - 1) }, '\u2039');
-  const nextBtn = h('button', { class: 'nav', type: 'button', 'aria-label': 'Next card', onclick: () => go(index() + 1) }, '\u203a');
-  const index = () => Math.round(track.scrollLeft / track.clientWidth);
-  const go = (i) => {
-    const n = Math.max(0, Math.min(slides.length - 1, i));
-    track.scrollTo({ left: n * track.clientWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
-  };
-  const sync = () => {
-    const i = index();
-    pips.forEach((p, k) => p.setAttribute('aria-current', String(k === i)));
-    prev.disabled = i === 0; nextBtn.disabled = i === slides.length - 1;
-  };
-  let raf = 0;
-  track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
-  track.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { go(index() + 1); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { go(index() - 1); e.preventDefault(); }
-  });
-  track.setAttribute('tabindex', '0');
-  track.setAttribute('role', 'region');
-  track.setAttribute('aria-label', 'A preview of your 2027, 3 cards. Swipe or use the arrow keys.');
-  addEventListener('resize', () => go(index()), { passive: true });
+  // All three insight tiles are visible at once; the buttons come right after them.
+  const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', {}, c.text) : null, extra);
+  const tiles = h('div', { class: 'tiles', role: 'list' },
+    tile(t.strongest), tile(t.opportunity),
+    tile({ tag: 'Your full report', headline: t.inside.headline }, h('ul', { class: 'inside' }, t.inside.items.map((x) => h('li', {}, x)))));
+  tiles.querySelectorAll('.tile').forEach((el) => el.setAttribute('role', 'listitem'));
 
   const node = h('section', { class: 'result' },
     h('h2', {}, 'Your reading is ready, ', h('em', {}, s.name)),
-    art(KOLAM),
     h('div', { class: 'facts' }, fact('Zodiac sign', s.lagna), fact('Moon sign', s.moonSign), fact('Birth star', `${s.nakshatra}, pada ${s.pada}`)),
-    h('div', { class: 'teaser' }, track),
-    h('div', { class: 'carousel-nav' }, prev, h('div', { class: 'pips' }, ...pips), nextBtn),
-    h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', onclick: welcome }, 'Start again')),
+    tiles,
+    h('div', { class: 'actions cta' },
+      h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, 'Get my full report'),
+      h('a', { class: 'btn ghost', href: url, download: fileName }, 'Download PDF')),
+    h('div', { class: 'actions again' }, h('button', { class: 'linkbtn', type: 'button', onclick: welcome }, 'Start again')),
     h('p', { class: 'fine', style: 'text-align:center' }, 'Your details were used only to make this report and were not stored.'));
   show(node);
-  sync();
 }
 
 // ── keyboard: number keys pick options ──

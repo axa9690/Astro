@@ -142,7 +142,7 @@ export function summarize(data: ReportData, asOf: string = new Date().toISOStrin
     items: [
       'A note for each of the 12 months, with the planets behind it',
       `${data.remedies.length} simple remedies, and your lucky colours, gem and number`,
-      `${data.auspiciousDates.length} auspicious dates to plan around`,
+      `${data.muhurtham.length} favourable days (muhurtham) to plan around`,
       `A full planet breakdown: Saturn, Jupiter, Rahu and Ketu, and your ${maha} dasha`,
     ],
   };

@@ -30,7 +30,10 @@ import {
 } from './content';
 import { detectChartStyle } from './chart-style';
 import { dashaForYear } from './dasha';
-import { areaNarrative, deepDive, monthNotes, yearFacts, type FactsInput } from './facts';
+import { areaInsight } from './area-insight';
+import { monthEvents } from './calendar';
+import { areaRelief, deepDive, monthNotes, yearFacts, type FactsInput } from './facts';
+import { muhurthamFor } from './muhurtham';
 import {
   lagnaLongitude, lahiriAyanamsa, positionOf, signIngresses, timezoneLabel, tzOffsetMs, zonedToUtc,
 } from './ephemeris';
@@ -319,14 +322,22 @@ export function buildReport(input: PersonInput): ReportData {
     dashaAt,
     predictions,
     festivals,
+    events: monthEvents(REPORT_YEAR),
     sunIngress: signIngresses('sun', new Date(Date.UTC(REPORT_YEAR, 0, 1)), new Date(Date.UTC(REPORT_YEAR, 11, 31))).map((i) => ({
       date: isoDay(localDay(i.at, 'Asia/Kolkata')),
       sign: signKeyAt(i.toSign),
     })),
   };
+  const natalSigns = Object.fromEntries(planets.map((p) => [p.planet, Math.floor(p.longitude / 30)])) as Record<PlanetKey, number>;
+  const quiz = input.answers
+    ? {
+        focus: input.answers.focus ? (AREA_CATEGORY[input.answers.focus] ?? null) : null,
+        second: input.answers.second ? (AREA_CATEGORY[input.answers.second] ?? null) : null,
+        ...(input.answers.decision ? { decision: input.answers.decision } : {}),
+      }
+    : undefined;
   for (const cat of cats) {
-    const n = areaNarrative(cat, factsInput);
-    Object.assign(predictions[cat], { why: n.why, control: n.control, relief: n.relief });
+    Object.assign(predictions[cat], { insight: areaInsight(cat, factsInput, { natalSigns, ...(quiz ? { quiz } : {}) }), relief: areaRelief(cat, factsInput) });
   }
   const monthThemes: LocalizedText[] = monthNotes(factsInput);
 
@@ -401,7 +412,14 @@ export function buildReport(input: PersonInput): ReportData {
     monthThemes,
     remedies,
     lucky,
-    auspiciousDates: festivals,
+    muhurtham: muhurthamFor({
+      year: REPORT_YEAR,
+      timeZone: input.timeZone,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      moonLongitude: moonLon,
+      monthly: Object.fromEntries(cats.map((c) => [c, predictions[c].monthly])) as Record<OutlookCategory, (1 | 2 | 3 | 4 | 5)[]>,
+    }),
     facts: yearFacts(factsInput),
     ...(input.answers ? { personal: personalize(input.answers, factsInput) } : {}),
   };

@@ -255,10 +255,10 @@ export const RELIEF_LATER: Row = [
 /** Used where a sentence needs an area but none applies, e.g. the whole-year timeline. */
 export const GENERAL_AREA: Row = ['your plans and daily life', 'మీ ప్రణాళికలు, దైనందిన జీవితం', 'आपकी योजनाओं और दैनिक जीवन', 'உங்கள் திட்டங்கள், அன்றாட வாழ்க்கை'];
 export const RELIEF_NONE: Row = [
-  'No month in 2027 is truly difficult here, so the guidance below is about making the good months count.',
-  '2027లో ఇక్కడ నిజంగా కష్టమైన నెల లేదు; మంచి నెలలను సద్వినియోగం చేసుకోవడమే కింది సూచనల ఉద్దేశం.',
-  '2027 में यहाँ कोई महीना सचमुच कठिन नहीं है; नीचे की सलाह अच्छे महीनों का पूरा लाभ लेने के बारे में है।',
-  '2027-இல் இங்கே உண்மையில் கடினமான மாதம் இல்லை; நல்ல மாதங்களைப் பயன்படுத்துவதே கீழுள்ள வழிகாட்டுதல்.',
+  'No month in 2027 is truly difficult here, so the aim is to make the good months count.',
+  '2027లో ఇక్కడ నిజంగా కష్టమైన నెల లేదు; మంచి నెలలను సద్వినియోగం చేసుకోవడమే లక్ష్యం.',
+  '2027 में यहाँ कोई महीना सचमुच कठिन नहीं है; लक्ष्य अच्छे महीनों का पूरा लाभ उठाना है।',
+  '2027-இல் இங்கே உண்மையில் கடினமான மாதம் இல்லை; நல்ல மாதங்களைப் பயன்படுத்துவதே இலக்கு.',
 ];
 /** The hurdle, stated plainly. {from} {to} */
 export const HURDLE: Row = [

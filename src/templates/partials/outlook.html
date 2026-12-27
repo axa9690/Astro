@@ -4,19 +4,29 @@
       <h2>{{title}}{{#if forYou}} <span class="foryou">{{forYou}}</span>{{/if}}</h2>
       {{#if adults}}<div class="adults">{{adults}}</div>{{/if}}
     </div>
-    <div class="rating"><span class="txt">{{ratingText}}</span>{{{dotsSvg}}}</div>
   </div>
   <p class="summary">{{summary}}</p>
-  {{#if why.length}}
-  <div class="why">
-    <h4>{{@root.labels.whyTitle}}</h4>
-    <ul>{{#each why}}<li>{{this}}</li>{{/each}}</ul>
+  {{#if foundation.length}}
+  <div class="blk">
+    <h4>{{@root.labels.blockFoundation}}</h4>
+    <ul>{{#each foundation}}<li>{{this}}</li>{{/each}}</ul>
+  </div>
+  {{/if}}
+  {{#if timing.length}}
+  <div class="blk">
+    <h4>{{@root.labels.blockTiming}}</h4>
+    <ul>{{#each timing}}<li>{{this}}</li>{{/each}}</ul>
+  </div>
+  {{/if}}
+  {{#if guidance.length}}
+  <div class="blk">
+    <h4>{{@root.labels.blockGuidance}}</h4>
+    <ul>{{#each guidance}}<li>{{this}}</li>{{/each}}</ul>
   </div>
   {{/if}}
   <div class="meta">
     {{#if months.length}}<div class="months"><span class="lbl">{{bestMonthsLabel}}</span>{{#each months}}<span class="month">{{this}}</span>{{/each}}</div>{{/if}}
     {{#if relief}}<p class="line"><b>{{@root.labels.reliefTitle}}</b>{{relief}}</p>{{/if}}
-    {{#if control}}<p class="line"><b>{{@root.labels.controlTitle}}</b>{{control}}</p>{{/if}}
     <p class="caution"><b>{{cautionLabel}}</b>{{caution}}</p>
   </div>
 </article>

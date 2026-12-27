@@ -16,7 +16,7 @@ const checks: [string, boolean][] = [
   ['Moon ≈ Vrischika 25°18′', near(lon('moon'), 235.3, 0.05)],
   ['Saturn retrograde', r.chart.planets.find((x) => x.planet === 'saturn')!.retrograde],
   ['panchangam: Shukla Trayodashi, Ashadha, Brahma, Kaulava, Angirasa',
-    r.birthPanchangam.tithi.en === 'Trayodashi' && r.birthPanchangam.paksha.en === 'Shukla' && r.birthPanchangam.masa.en === 'Ashadha' &&
+    r.birthPanchangam.tithi.en === 'Trayodashi' && r.birthPanchangam.paksha.en === 'Waxing (Shukla)' && r.birthPanchangam.masa.en === 'Ashadha' &&
     r.birthPanchangam.yoga.en === 'Brahma' && r.birthPanchangam.karana.en === 'Kaulava' && r.birthPanchangam.samvatsara.en === 'Angirasa'],
   ['vara = Sunday', r.birthPanchangam.vara.en.startsWith('Sunday')],
   ['dasha: Sun mahadasha, Rahu then Jupiter', r.dasha.mahadasha === 'sun' && r.dasha.antardashas.map((a) => a.planet).join() === 'rahu,jupiter'],

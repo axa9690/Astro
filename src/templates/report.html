@@ -306,20 +306,17 @@ td.num, th.num { text-align: center; }
 .outlook-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.2mm; gap: 4mm; }
 .outlook-head h2 { font-size: 13pt; font-weight: 700; color: var(--accent); }
 .adults { font-size: 7.4pt; color: var(--muted); font-weight: 400; margin-top: 0.4mm; }
-.rating { display: flex; align-items: center; gap: 1mm; flex: none; }
-.rating .txt { font-size: 7.6pt; color: var(--muted); margin-right: 1mm; }
 .outlook .summary { font-size: calc(9pt * var(--ps)); }
 .points { margin-top: 3mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
 .pt { background: var(--paper); border-radius: 1.8mm; border-left: 0.9mm solid var(--accent); padding: 2.2mm 3.2mm 2.6mm; }
 .pt h4 { font-size: calc(9pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
 .pt p { font-size: calc(8.5pt * var(--ps)); }
-.dots { display: block; flex: none; }
-.why { margin-top: 2mm; }
-.why h4 { font-size: calc(8.6pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
+.blk { margin-top: 1.8mm; }
+.blk h4 { font-size: calc(8.6pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
 .deep h4 { font-size: calc(8.6pt * var(--ps)); font-weight: 700; color: #7A5A06; margin: 1.6mm 0 0.8mm; }
-.why ul { list-style: none; }
-.why li { font-size: calc(7.9pt * var(--ps)); padding-left: 3mm; position: relative; margin-bottom: 0.9mm; }
-.why li::before { content: ""; position: absolute; left: 0.2mm; top: 1.9mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: var(--accent); }
+.blk ul { list-style: none; }
+.blk li { font-size: calc(7.9pt * var(--ps)); padding-left: 3mm; position: relative; margin-bottom: 0.6mm; }
+.blk li::before { content: ""; position: absolute; left: 0.2mm; top: 1.9mm; width: 1.2mm; height: 1.2mm; border-radius: 50%; background: var(--accent); }
 .outlook .line { font-size: calc(7.9pt * var(--ps)); }
 .outlook .line b { color: var(--accent); margin-right: 1.6mm; }
 .deep { border: 0.4mm solid #B8860B; background: #FFFBEF; }
@@ -358,39 +355,36 @@ td.num, th.num { text-align: center; }
 
 /* ───────────── Page 6: month notes ───────────── */
 .notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5mm 2.4mm; }
-.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--mc); border-radius: 1.6mm; padding: 1mm 2.6mm 1.2mm; }
+.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--gold); border-radius: 1.6mm; padding: 1mm 2.6mm 1.2mm; }
 .mnote h5 { font-size: 8.4pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.2mm; }
 .mnote p { font-size: calc(7.7pt * var(--ps)); }
 .mnote .hl { font-weight: 700; }
-.mnote .sc { font-weight: 600; color: var(--muted); font-size: 7.6pt; margin-left: 1.4mm; }
 .foryou { display: inline-block; vertical-align: 2pt; margin-left: 2mm; padding: 0.3mm 2.2mm; border-radius: 3mm; background: var(--accent); color: #fff; font-size: 7pt; font-weight: 700; letter-spacing: 0.02em; }
 .strip .cell.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
 .strip .mh.key { font-weight: 700; color: #B8860B; }
 .legend .keynote { margin-right: auto; color: #B8860B; }
 .mnote.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
-.mnote.r1 { --mc: #E8A99F; }
-.mnote.r2 { --mc: #F3CFA6; }
-.mnote.r3 { --mc: #E8D9A6; }
-.mnote.r4 { --mc: #BFE0C2; }
-.mnote.r5 { --mc: #6DB584; }
 
 /* ───────────── Page 7 ───────────── */
-.dates-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; align-items: start; }
-.dates td { font-size: 8.3pt; }
-.dates td.d { font-weight: 700; color: var(--indigo-700); white-space: nowrap; }
-.dates td.w { color: var(--muted); white-space: nowrap; }
+.mu-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 2.4mm; }
+.mu { border-top: 0.9mm solid var(--saffron); background: var(--paper); border-radius: 0 0 1.5mm 1.5mm; padding: 1mm 1.8mm 0.4mm; }
+.mu h5 { font-size: 8.2pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.4mm; }
+.mu-row { padding: 0.4mm 0; border-top: 0.2mm solid #EFE6CC; line-height: 1.3; }
+.mu-row:first-of-type { border-top: 0; }
+.mu-d { font-size: 8pt; min-height: 4.6mm; }
+.mu-d b { color: var(--indigo-700); }
+.mu-d .wd { color: var(--muted); margin-left: 1mm; }
+.mu-sp { font-style: normal; margin-left: 1mm; padding: 0.1mm 1.4mm; border-radius: 3mm; background: var(--gold-soft); color: #7A5A06; font-size: 6.4pt; font-weight: 700; white-space: nowrap; }
+.mu-x { font-size: calc(7pt * var(--ps)); color: var(--muted); }
+.closing-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.closing-foot > :last-child { text-align: right; }
+.closing { text-align: center; font-size: 10pt; font-weight: 700; color: var(--saffron); letter-spacing: 0.02em; }
 
-.remedy {
-  display: grid;
-  grid-template-columns: 31mm 1fr;
-  column-gap: 3.5mm;
-  align-items: start;
-  padding: 2.2mm 0;
-  border-bottom: 0.2mm solid #EFE6CC;
-}
-.remedy:last-child { border-bottom: 0; padding-bottom: 0; }
-.remedy .who { display: flex; align-items: center; gap: 2mm; font-weight: 700; font-size: 9pt; color: var(--indigo-700); }
-.remedy .txt { font-size: calc(9pt * var(--ps)); }
+.remedies { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+.remedy { padding: 0.9mm 0; border-bottom: 0.2mm solid #EFE6CC; }
+.remedy:nth-last-child(-n+2) { border-bottom: 0; }
+.remedy .who { display: flex; align-items: center; gap: 2mm; font-weight: 700; font-size: 8.8pt; color: var(--indigo-700); margin-bottom: 0.6mm; }
+.remedy .txt { font-size: calc(8.4pt * var(--ps)); }
 
 .disclaimer {
   flex: none;
@@ -404,6 +398,8 @@ td.num, th.num { text-align: center; }
 }
 .disclaimer b { display: block; color: var(--indigo-700); font-size: 8.4pt; margin-bottom: 0.6mm; }
 .page-7 .page-foot { margin-top: 0; }
+.page-7 .card { padding: 2.8mm 4.2mm; }
+.page-7 .card > h2 { padding-bottom: 1.2mm; margin-bottom: 1.4mm; }
 </style>
 </head>
 <body>
@@ -555,7 +551,6 @@ td.num, th.num { text-align: center; }
       </div>
       {{/each}}
     </div>
-    {{#if glance.note}}<p class="note">{{glance.note}}</p>{{/if}}
   </section>
 
   {{> foot n=2}}
@@ -645,7 +640,7 @@ td.num, th.num { text-align: center; }
     <h2>{{labels.monthNotes}}</h2>
     <div class="notes-grid">
       {{#each monthNotes}}
-      <div class="mnote r{{rating}}{{#if key}} key{{/if}}"><h5>{{month}} <span class="sc">{{score}}</span></h5><p>{{#each parts}}{{#if kind}}<b class="hl hl-{{kind}}">{{text}}</b>{{else}}{{text}}{{/if}}{{/each}}</p></div>
+      <div class="mnote{{#if key}} key{{/if}}"><h5>{{month}}</h5><p>{{#each parts}}{{#if kind}}<b class="hl hl-{{kind}}">{{text}}</b>{{else}}{{text}}{{/if}}{{/each}}</p></div>
       {{/each}}
     </div>
   </section>
@@ -662,31 +657,33 @@ td.num, th.num { text-align: center; }
 
   <section class="card">
     <h2>{{labels.auspiciousDates}}</h2>
-    <div class="dates-cols">
-      {{#each auspicious}}
-      <table class="dates">
-        <tbody>
-          {{#each this}}
-          <tr><td class="d">{{date}}</td><td class="w">{{weekday}}</td><td>{{label}}</td></tr>
-          {{/each}}
-        </tbody>
-      </table>
+    <div class="mu-grid">
+      {{#each muhurtham}}
+      <div class="mu">
+        <h5>{{title}}</h5>
+        {{#each rows}}
+        <div class="mu-row"><div class="mu-d"><b>{{date}}</b><span class="wd">{{weekday}}</span></div><div class="mu-x">{{detail}}</div>{{#if special}}<i class="mu-sp">{{special}}</i>{{/if}}</div>
+        {{/each}}
+      </div>
       {{/each}}
     </div>
+    <p class="note">{{muhurthamNote}}</p>
   </section>
 
   <section class="card">
     <h2>{{labels.remedies}}</h2>
+    <div class="remedies">
     {{#each remedies}}
     <div class="remedy">
       <div class="who"><span class="chip" style="background:{{color}}">{{chip}}</span>{{day}}</div>
       <p class="txt">{{text}}</p>
     </div>
     {{/each}}
+    </div>
   </section>
 
   <div class="disclaimer"><b>{{labels.disclaimerTitle}}</b>{{labels.disclaimer}}</div>
-  {{> foot n=7}}
+  <footer class="page-foot closing-foot"><span>{{footer.sample}}</span><span class="closing">{{closing}}</span><span>7 / {{totalPages}}</span></footer>
 </section>
 
 </body>

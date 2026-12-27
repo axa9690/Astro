@@ -178,6 +178,16 @@ export interface PredictionPoint {
   text: LocalizedText;
 }
 
+/** The reasoning behind one life area: natal foundation, 2027 timing, and practical guidance. */
+export interface AreaInsight {
+  /** Natal houses, house lords and significators for this area. */
+  foundation: LocalizedText[];
+  /** Saturn, Jupiter, Sun, nodes and dasha as they touch this area in 2027. */
+  timing: LocalizedText[];
+  /** Practical steps, shaped by the chart and (for the chosen area) the quiz answer. */
+  guidance: LocalizedText[];
+}
+
 export interface Prediction {
   /** 1 (challenging) … 5 (excellent) for the whole year. */
   rating: Rating;
@@ -187,10 +197,8 @@ export interface Prediction {
   caution: LocalizedText;
   /** Exactly 12 ratings, January first. Drives the month strip; months rated 4+ are the "best months". */
   monthly: Rating[];
-  /** Cause, effect and timing: one line per period of the year, each naming the planets involved. */
-  why?: LocalizedText[];
-  /** What the person can do, for this area. */
-  control?: LocalizedText;
+  /** Domain reading from Vedic house, lord and transit rules; see `AreaInsight`. */
+  insight?: AreaInsight;
   /** When the hardest stretch eases, and why; or a note that there is no hard stretch. */
   relief?: LocalizedText;
 }
@@ -244,6 +252,21 @@ export interface LuckyProfile {
   direction: LocalizedText;
 }
 
+export type MuhurthamPurpose = 'work' | 'invest' | 'travel' | 'decide';
+export type MuhurthamSpecial = 'sarvarthaSiddhi' | 'guruPushya' | 'raviPushya';
+
+/** A favourable day (muhurtham) picked from the Tithi, Nakshatra and Yoga at sunrise and the person's own Moon strength. */
+export interface MuhurthamPick {
+  purpose: MuhurthamPurpose;
+  date: IsoDate;
+  /** Paksha and tithi, e.g. "Waxing Panchami". */
+  tithi: LocalizedText;
+  nakshatra: LocalizedText;
+  yoga: LocalizedText;
+  special?: MuhurthamSpecial;
+}
+
+/** A festival or sankranti date; used inside the month notes only. */
 export interface AuspiciousDate {
   date: IsoDate;
   label: LocalizedText;
@@ -284,7 +307,8 @@ export interface ReportData {
   facts?: YearFacts;
   remedies: Remedy[];
   lucky: LuckyProfile;
-  auspiciousDates: AuspiciousDate[];
+  /** Favourable days by purpose (page 7). */
+  muhurtham: MuhurthamPick[];
   personal?: Personalization;
 }
 

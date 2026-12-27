@@ -4,7 +4,7 @@
  * Everything printed here is computed from the person's own chart; nothing is a fixed example.
  */
 import { houseFrom, signIndexOf, signKeyAt } from '../astro';
-import { formatDate, labelsFor, monthLongName, monthName, PLANET_NAMES, SIGN_NAMES } from '../i18n';
+import { formatDate, labelsFor, monthLongName, monthName, NAKSHATRA_NAMES, PLANET_NAMES, SIGN_NAMES } from '../i18n';
 import {
   LANGS,
   type AuspiciousDate,
@@ -24,6 +24,9 @@ import {
 } from '../types/report';
 import { AREA, JUPITER_CLASS, SATURN_CLASS, tierOf, type Class3, type Row } from './content';
 import * as C from './content-facts';
+import * as CM from './content-months';
+import type { MonthEvents } from './calendar';
+import { masaName } from './names';
 import { scoreAt, monthSample, type DashaAt, type NatalFacts, type Reason, type ReasonKey } from './predict';
 
 const OUTLOOK_CATEGORIES: readonly OutlookCategory[] = ['career', 'finances', 'health', 'relationships', 'love'];
@@ -42,6 +45,8 @@ export interface FactsInput {
   festivals: AuspiciousDate[];
   /** Sun's monthly sign changes (Sankranti), local date and the sign entered. */
   sunIngress: { date: string; sign: SignKey }[];
+  /** Mars/Venus/Mercury sign changes, Mercury's backward stretch and the new/full moons, per month. */
+  events: MonthEvents[];
 }
 
 // ── small helpers ──────────────────────────────────────────────────
@@ -52,7 +57,6 @@ const row = (r: Row, lang: Lang, vars: Record<string, string | number> = {}): st
 const all = (f: (lang: Lang) => string): LocalizedText => ({ en: f('en'), te: f('te'), hi: f('hi'), ta: f('ta') });
 const day = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
 const dateText = (iso: string, lang: Lang): string => formatDate(day(iso), lang);
-const rangeText = (from: string, to: string, lang: Lang): string => `${dateText(from, lang)}–${dateText(to, lang)}`;
 const sign = (key: SignKey, lang: Lang): string => SIGN_NAMES[key][lang];
 const moonHouse = (n: number, lang: Lang): string => row(C.MOON_HOUSE, lang, { n });
 const classOf = (planet: 'saturn' | 'jupiter', houseFromMoon: number): Class3 =>
@@ -132,57 +136,7 @@ export function yearFacts(inp: FactsInput): YearFacts {
   return { periods: buildPeriods(inp), nodes: nodesText(inp), dasha: dashaText(inp) };
 }
 
-// ── per-area narrative (pages 4–6) ─────────────────────────────────
-
-/** Reasons that depend on the area itself (its houses), grouped into runs of months. */
-const AREA_KEYS: readonly ReasonKey[] = ['jupHouse', 'satHouse', 'rahu', 'ketu', 'mars', 'antarRules', 'mahaRules'];
-
-interface Run {
-  reason: Reason;
-  first: number; // month 1-12
-  last: number;
-  weight: number;
-}
-
-function areaRuns(cat: OutlookCategory, inp: FactsInput): Run[] {
-  const perMonth: Reason[][] = Array.from({ length: 12 }, (_, m) => scoreAt(cat, monthSample(inp.year, m), inp.natal, inp.dashaAt).reasons);
-  const runs: Run[] = [];
-  const open = new Map<string, Run>();
-  for (let m = 0; m < 12; m++) {
-    const seen = new Set<string>();
-    for (const r of perMonth[m]!) {
-      if (!AREA_KEYS.includes(r.key)) continue;
-      const k = `${r.key}:${r.planet}:${r.house}`;
-      seen.add(k);
-      const cur = open.get(k);
-      if (cur && cur.last === m) {
-        cur.last = m + 1;
-        cur.weight += Math.abs(r.delta);
-      } else {
-        const run: Run = { reason: r, first: m + 1, last: m + 1, weight: Math.abs(r.delta) };
-        open.set(k, run);
-        runs.push(run);
-      }
-    }
-  }
-  return runs;
-}
-
-function reasonText(r: Reason, cat: OutlookCategory, lang: Lang): string {
-  const table = r.delta >= 0 ? C.REASON_UP : C.REASON_DOWN;
-  const tpl = table[r.key];
-  if (!tpl) return '';
-  return row(tpl, lang, {
-    planet: r.planet ? PLANET_NAMES[r.planet][lang] : '',
-    sign: r.sign !== undefined ? sign(SIGN_KEYS_BY_INDEX(r.sign), lang) : '',
-    mh: r.house !== undefined ? moonHouse(r.house, lang) : '',
-    h: r.house !== undefined ? row(C.LAGNA_HOUSE, lang, { n: r.house }) : '',
-    hl: r.house !== undefined ? row(C.LAGNA_HOUSE_LOC, lang, { n: r.house }) : '',
-    area: row(AREA[cat], lang),
-  });
-}
-
-const SIGN_KEYS_BY_INDEX = (i: number): SignKey => signKeyAt(i);
+// ── per-area relief line (pages 4–5) ───────────────────────────────
 
 /** Longest run of months rated 2 or lower; null if there is none. */
 function hurdleRun(monthly: readonly number[]): { first: number; last: number } | null {
@@ -252,70 +206,8 @@ function reliefText(cat: OutlookCategory, monthly: readonly number[], inp: Facts
   return all((l) => row(C.RELIEF_NO_CAUSE, l, { when: monthLongName(afterMonth + 1, l) }));
 }
 
-export interface AreaNarrative {
-  why: LocalizedText[];
-  control: LocalizedText;
-  relief: LocalizedText;
-}
-
-export function areaNarrative(cat: OutlookCategory, inp: FactsInput): AreaNarrative {
-  const monthly = inp.predictions[cat].monthly;
-  const periods = buildPeriods(inp);
-
-  // Up to three periods: the first, the best month's and the hardest month's.
-  const periodOfMonth = (m1: number): PeriodFact | undefined => {
-    const iso = `${monthIso(inp.year, m1 - 1)}-15`;
-    return periods.find((p) => p.from <= iso && iso <= p.to);
-  };
-  const lo = monthly.indexOf(Math.min(...monthly) as Rating) + 1;
-  const hi = monthly.indexOf(Math.max(...monthly) as Rating) + 1;
-  // One period line only: the stretch that explains the lowest month (or the first stretch if the year is even).
-  const chosen = [lo === hi ? periods[0] : periodOfMonth(lo)].filter((p): p is PeriodFact => !!p);
-
-  const periodLines = chosen.map((p) => {
-    const combo = C.comboOf(classOf('saturn', p.saturn.house), classOf('jupiter', p.jupiter.house));
-    return all((l) => {
-      const sat = row(C.PLANET_IN_SIGN, l, { planet: PLANET_NAMES.saturn[l], sign: sign(p.saturn.sign, l) });
-      const jup = row(C.PLANET_IN_SIGN, l, { planet: PLANET_NAMES.jupiter[l], sign: sign(p.jupiter.sign, l) });
-      return `${rangeText(p.from, p.to, l)}: ${sat} (${moonHouse(p.saturn.house, l)}), ${jup} (${moonHouse(p.jupiter.house, l)}). ${row(C.COMBO[combo], l, { area: row(AREA[cat], l) })}`;
-    });
-  });
-
-  // One or two causes that belong to this area's own houses or to the dasha.
-  const runs = areaRuns(cat, inp)
-    .filter((r) => {
-      // Keep only causes that agree with how those months are rated, so the text never contradicts the score.
-      const slice = monthly.slice(r.first - 1, r.last);
-      const avg = slice.reduce((x, y) => x + y, 0) / slice.length;
-      return r.reason.delta >= 0 ? avg >= 3 : avg <= 3;
-    })
-    .sort((a, b) => b.weight - a.weight || a.first - b.first)
-    .slice(0, 1);
-  const runLines = runs
-    .map((r) =>
-      all((l) => {
-        const t = reasonText(r.reason, cat, l);
-        return t ? `${monthRanges(Array.from({ length: r.last - r.first + 1 }, (_, i) => r.first + i), l)}: ${t}.` : '';
-      }),
-    )
-    .filter((t) => t.en);
-
-  // If no cause tied to this area's own houses applies, a second period line (the best stretch) fills the space.
-  const extra = runLines.length === 0 && lo !== hi ? [periodOfMonth(hi)].filter((p): p is PeriodFact => !!p && !chosen.includes(p)) : [];
-  const extraLines = extra.map((p) => {
-    const combo = C.comboOf(classOf('saturn', p.saturn.house), classOf('jupiter', p.jupiter.house));
-    return all((l) => {
-      const sat = row(C.PLANET_IN_SIGN, l, { planet: PLANET_NAMES.saturn[l], sign: sign(p.saturn.sign, l) });
-      const jup = row(C.PLANET_IN_SIGN, l, { planet: PLANET_NAMES.jupiter[l], sign: sign(p.jupiter.sign, l) });
-      return `${rangeText(p.from, p.to, l)}: ${sat} (${moonHouse(p.saturn.house, l)}), ${jup} (${moonHouse(p.jupiter.house, l)}). ${row(C.COMBO[combo], l, { area: row(AREA[cat], l) })}`;
-    });
-  });
-  return {
-    why: [...periodLines, ...runLines, ...extraLines],
-    control: all((l) => row(C.CONTROL[cat], l)),
-    relief: reliefText(cat, monthly, inp),
-  };
-}
+/** When the hardest stretch of the year eases, and why (the ingress or sub-period that lifts the score). */
+export const areaRelief = (cat: OutlookCategory, inp: FactsInput): LocalizedText => reliefText(cat, inp.predictions[cat].monthly, inp);
 
 // ── month by month (page 6) ────────────────────────────────────────
 
@@ -326,74 +218,173 @@ export function areaNarrative(cat: OutlookCategory, inp: FactsInput): AreaNarrat
  */
 const hl = (kind: 'g' | 'c' | 'i', text: string): string => `<<${kind}:${text}>>`;
 
+const REASON_AREA_KEYS: readonly ReasonKey[] = ['jupMoon', 'satMoon', 'jupHouse', 'satHouse', 'rahu', 'ketu', 'mars', 'antar', 'antarRules', 'mahaRules'];
+
+/** One clause naming the planet behind an area's score this month, or '' when nothing stands out. */
+function reasonClause(cat: OutlookCategory, m0: number, positive: boolean, inp: FactsInput, lang: Lang): string {
+  const reasons = scoreAt(cat, monthSample(inp.year, m0), inp.natal, inp.dashaAt).reasons.filter((r) => REASON_AREA_KEYS.includes(r.key) && (positive ? r.delta > 0 : r.delta < 0));
+  const top = [...reasons].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+  if (!top) return '';
+  const tpl = (positive ? C.REASON_UP : C.REASON_DOWN)[top.key];
+  if (!tpl) return '';
+  return row(tpl, lang, {
+    planet: top.planet ? PLANET_NAMES[top.planet][lang] : '',
+    sign: top.sign !== undefined ? sign(signKeyAt(top.sign), lang) : '',
+    mh: top.house !== undefined ? moonHouse(top.house, lang) : '',
+    h: top.house !== undefined ? row(C.LAGNA_HOUSE, lang, { n: top.house }) : '',
+    hl: top.house !== undefined ? row(C.LAGNA_HOUSE_LOC, lang, { n: top.house }) : '',
+    area: row(AREA[cat], lang),
+  });
+}
+
+interface NotePiece {
+  /** Lower number = kept longer when the note is too long. */
+  pri: number;
+  render: (lang: Lang) => string;
+}
+
+/** Per-language size limits (characters), so every note fits its box on page 6. */
+const NOTE_CAP: Record<Lang, number> = { en: 560, te: 540, hi: 560, ta: 430 };
+
 export function monthNotes(inp: FactsInput): LocalizedText[] {
   const overall = (m0: number): Rating => {
     const avg = NOTE_CATEGORIES.reduce((s, c) => s + inp.predictions[c].monthly[m0]!, 0) / NOTE_CATEGORIES.length;
     return Math.min(5, Math.max(1, Math.round(avg))) as Rating;
   };
   const ratings = Array.from({ length: 12 }, (_, m) => overall(m));
+  /** Sentences already used in an earlier month (English text as the key): a sentence is never printed twice. */
+  const used = new Set<string>();
+  const usedEffects = new Set<string>();
+  const natalMoon = inp.natal.moonSign;
+  const goodMoonHouse = (h: number): boolean => [1, 3, 6, 7, 10, 11].includes(h);
+  const GOOD_FOR: Record<'sun' | 'mars' | 'venus' | 'mercury', readonly number[]> = {
+    sun: [3, 6, 10, 11],
+    mars: [3, 6, 11],
+    venus: [1, 2, 3, 4, 5, 8, 9, 11, 12],
+    mercury: [2, 4, 6, 8, 10, 11],
+  };
 
   return Array.from({ length: 12 }, (_, m0) => {
     const mIso = monthIso(inp.year, m0);
     const mid = `${mIso}-15`;
     const prevMid = m0 > 0 ? `${monthIso(inp.year, m0 - 1)}-15` : null;
-    const rating = ratings[m0]!;
+    const ev = inp.events[m0]!;
+    const pieces: NotePiece[] = [];
 
-    const slow = (planet: 'saturn' | 'jupiter', lang: Lang): string => {
+    // Saturn and Jupiter: only when a planet changes sign this month (or, in January, where they stand at the start of the year).
+    for (const planet of ['saturn', 'jupiter'] as const) {
       const segs = planet === 'saturn' ? inp.saturn : inp.jupiter;
       const seg = segmentAt(segs, mid);
-      const h = houseFrom(signIndexOf(seg.sign), inp.natal.moonSign);
+      const changed = prevMid !== null && segmentAt(segs, prevMid) !== seg;
+      if (!changed && m0 !== 0) continue;
+      const h = houseFrom(signIndexOf(seg.sign), natalMoon);
       const cls = classOf(planet, h);
-      const sameAsBefore = prevMid !== null && segmentAt(segs, prevMid) === seg;
-      const startsThisMonth = prevMid !== null && seg.from > prevMid;
-      const vars = { sign: sign(seg.sign, lang), mh: moonHouse(h, lang), date: dateText(seg.from, lang) };
-      if (sameAsBefore) {
-        return row(C.CONTINUES, lang, {
-          planet: PLANET_NAMES[planet][lang],
-          sign: sign(seg.sign, lang),
-          date: dateText(seg.to, lang),
-          tail: row(C.CONTINUES_TAIL[cls], lang),
-        });
-      }
-      const state = row((planet === 'saturn' ? C.SAT_STATE : C.JUP_STATE)[cls], lang, vars);
-      return startsThisMonth ? `${hl('i', row(C.FROM_DATE, lang, { date: dateText(seg.from, lang) }))} ${state}` : state;
-    };
+      pieces.push({
+        pri: 1,
+        render: (l) => {
+          const state = row((planet === 'saturn' ? C.SAT_STATE : C.JUP_STATE)[cls], l, { sign: sign(seg.sign, l), mh: moonHouse(h, l), date: dateText(seg.from, l) });
+          return changed ? `${hl('i', row(C.FROM_DATE, l, { date: dateText(seg.from, l) }))} ${state}` : state;
+        },
+      });
+    }
 
-    const changedThisMonth = (segs: readonly TransitSegment[]): boolean => m0 > 0 && segmentAt(segs, mid) !== segmentAt(segs, prevMid!);
-    const antar = inp.dasha.antardashas.find((a) => a.from.slice(0, 7) === mIso && a.from !== `${inp.year}-01-01`);
-    const scored = NOTE_CATEGORIES.map((c) => ({ c, r: inp.predictions[c].monthly[m0]! }));
-    // Ties rotate with the month, so neighbouring months do not all point at the same area.
-    const spin = (i: number): number => (i + m0) % NOTE_CATEGORIES.length;
-    const order = scored.map((x, i) => ({ ...x, k: spin(i) }));
-    const best = [...order].sort((a, b) => b.r - a.r || a.k - b.k)[0]!;
-    const gentle = [...order].sort((a, b) => a.r - b.r || a.k - b.k)[0]!;
-    const next = ratings.findIndex((r, i) => i > m0 && r >= 3);
-    const sun = inp.sunIngress.find((s) => s.date.slice(0, 7) === mIso);
+    // Festival: the Vedic calendar day of the month.
     const fest = inp.festivals.find((f) => f.date.slice(0, 7) === mIso);
+    if (fest) pieces.push({ pri: 2, render: (l) => hl('i', row(C.FESTIVAL_LINE, l, { festival: fest.label[l], date: dateText(fest.date, l) })) });
 
-    return all((l) => {
-      const sat = slow('saturn', l);
-      const jup = slow('jupiter', l);
-      const satNew = changedThisMonth(inp.saturn);
-      const jupNew = changedThisMonth(inp.jupiter);
-      const pick = jupNew && !satNew ? jup : satNew && !jupNew ? sat : m0 % 2 === 0 ? sat : jup;
-      const parts: string[] = [pick];
-      if (satNew && jupNew) parts.push(pick === sat ? jup : sat);
-      if (antar) parts.push(hl('i', row(C.ANTAR_START, l, { planet: PLANET_NAMES[antar.planet][l], date: dateText(antar.from, l) })));
-      if (gentle.r <= 2) {
-        parts.push(hl('c', row(C.GENTLE_AREA, l, { area: labelsFor(l)[gentle.c] })));
-      } else if (best.r >= 4) {
-        parts.push(hl('g', row(C.BEST_AREA, l, { area: labelsFor(l)[best.c] })));
-      }
-      if (sun) {
-        const h = houseFrom(signIndexOf(sun.sign), inp.natal.moonSign);
-        const tone = [3, 6, 10, 11].includes(h) ? 'good' : [8, 12].includes(h) ? 'test' : 'even';
-        parts.push(row(C.SUN_TONE[tone], l, { sign: sign(sun.sign, l), date: dateText(sun.date, l), mh: moonHouse(h, l) }));
-      }
-      if (rating <= 2 && next >= 0 && (m0 === 0 || ratings[m0 - 1]! > 2)) parts.push(hl('g', row(C.EASIER_FROM, l, { month: monthLongName(next + 1, l) })));
-      if (fest) parts.push(hl('i', row(C.FESTIVAL_LINE, l, { festival: fest.label[l], date: dateText(fest.date, l) })));
-      return parts.join(' ');
+    // Sun Sankranti and what the Sun does in that house from the Moon.
+    const sun = inp.sunIngress.find((s) => s.date.slice(0, 7) === mIso);
+    if (sun) {
+      const h = houseFrom(signIndexOf(sun.sign), natalMoon);
+      const kind = GOOD_FOR.sun.includes(h) ? 'g' : [1, 2, 8, 12].includes(h) ? 'c' : null;
+      pieces.push({
+        pri: 3,
+        render: (l) => {
+          const tail = row(CM.SUN_HOUSE[h - 1]!, l);
+          return row(CM.SUN_FRAME, l, { sign: sign(sun.sign, l), date: dateText(sun.date, l), mh: moonHouse(h, l), tail: kind ? hl(kind, tail) : tail });
+        },
+      });
+    }
+
+    // Mercury's backward stretch.
+    if (ev.retro) {
+      const r = ev.retro;
+      const startsHere = r.from.slice(0, 7) === mIso;
+      const endsHere = r.to.slice(0, 7) === mIso;
+      const which = startsHere && endsHere ? 'both' : startsHere ? 'start' : endsHere ? 'end' : 'inside';
+      // The year's later backward stretches use other wording, so no two months read alike.
+      const nth = inp.events.filter((e) => e.retro && e.retro.from <= r.from).map((e) => e.retro?.from).filter((v, i, a) => a.indexOf(v) === i).length - 1;
+      const text = (l: Lang): string => {
+        const alt = which === 'start' || which === 'end' ? CM.RETRO_ALT[which][nth - 1] : undefined;
+        return row(alt ?? CM.RETRO[which], l, { from: dateText(r.from, l), to: dateText(r.to, l) });
+      };
+      pieces.push({ pri: 4, render: text });
+    }
+
+    // Dasha: a new sub-period starts.
+    const antar = inp.dasha.antardashas.find((a) => a.from.slice(0, 7) === mIso && a.from !== `${inp.year}-01-01`);
+    if (antar) pieces.push({ pri: 5, render: (l) => hl('i', row(C.ANTAR_START, l, { planet: PLANET_NAMES[antar.planet][l], date: dateText(antar.from, l) })) });
+
+    // Mars, Venus and Mercury change sign.
+    ev.movers.forEach((mv, i) => {
+      const h = houseFrom(signIndexOf(mv.sign), natalMoon);
+      const tone = GOOD_FOR[mv.planet].includes(h) ? 'good' : 'test';
+      pieces.push({
+        pri: i === 0 ? 6 : 9,
+        render: (l) => {
+          // The effect is told once: a second entry into the same house by the same planet keeps only the facts.
+          const effectText = row(CM.MOVER_EFFECT[mv.planet][tone], l, { theme: row(CM.HOUSE_THEME[h - 1]!, l) });
+          const effect = usedEffects.has(`${mv.planet}:${tone}:${h}`) ? '' : hl(tone === 'good' ? 'g' : 'c', effectText);
+          return row(CM.MOVER_FRAME, l, { date: dateText(mv.date, l), planet: PLANET_NAMES[mv.planet][l], sign: sign(mv.sign, l), mh: moonHouse(h, l), effect }).trim();
+        },
+      });
     });
+
+    // New and full moon.
+    if (ev.newMoon) {
+      const nm = ev.newMoon;
+      const h = houseFrom(nm.signIdx, natalMoon);
+      pieces.push({
+        pri: 7,
+        render: (l) => row(CM.NEW_MOON[goodMoonHouse(h) ? 'good' : 'test'], l, { date: dateText(nm.date, l), sign: sign(signKeyAt(nm.signIdx), l), mh: moonHouse(h, l), masa: masaName(nm.masa)[l], theme: row(CM.HOUSE_THEME[h - 1]!, l) }),
+      });
+    }
+    if (ev.fullMoon) {
+      const fm = ev.fullMoon;
+      const h = houseFrom(fm.signIdx, natalMoon);
+      pieces.push({
+        pri: 8,
+        render: (l) => row(CM.FULL_MOON[goodMoonHouse(h) ? 'good' : 'test'], l, { date: dateText(fm.date, l), sign: sign(signKeyAt(fm.signIdx), l), mh: moonHouse(h, l), star: NAKSHATRA_NAMES[fm.star]![l], theme: row(CM.HOUSE_THEME[h - 1]!, l) }),
+      });
+    }
+
+    // The area that is strongest or most delicate this month, with its planetary cause (skipped if already said in an earlier month).
+    const scored = NOTE_CATEGORIES.map((c, i) => ({ c, r: inp.predictions[c].monthly[m0]!, k: (i + m0) % NOTE_CATEGORIES.length }));
+    const best = [...scored].sort((a, b) => b.r - a.r || a.k - b.k)[0]!;
+    const gentle = [...scored].sort((a, b) => a.r - b.r || a.k - b.k)[0]!;
+    if (gentle.r <= 2) {
+      const clause = (l: Lang): string => reasonClause(gentle.c, m0, false, inp, l);
+      if (clause('en')) pieces.push({ pri: 10, render: (l) => hl('c', row(CM.AREA_GENTLE, l, { area: labelsFor(l)[gentle.c], reason: clause(l) })) });
+    } else if (best.r >= 4) {
+      const clause = (l: Lang): string => reasonClause(best.c, m0, true, inp, l);
+      if (clause('en')) pieces.push({ pri: 10, render: (l) => hl('g', row(CM.AREA_STRONG, l, { area: labelsFor(l)[best.c], reason: clause(l) })) });
+    }
+    const next = ratings.findIndex((r, i) => i > m0 && r >= 3);
+    if (ratings[m0]! <= 2 && next >= 0 && (m0 === 0 || ratings[m0 - 1]! > 2)) {
+      pieces.push({ pri: 11, render: (l) => hl('g', row(C.EASIER_FROM, l, { month: monthLongName(next + 1, l) })) });
+    }
+
+    // Never repeat a sentence from an earlier month; then trim from the lowest priority until the note fits every language.
+    const key = (p: NotePiece): string => p.render('en').replace(/^<<i:From [^>]*>> /, '');
+    const fresh = pieces.filter((p) => !used.has(key(p))).sort((a, b) => a.pri - b.pri);
+    const plain = (s: string): string => s.replace(/<<[gci]:([^>]*)>>/g, '$1');
+    const size = (ps: NotePiece[], l: Lang): number => ps.reduce((n, p) => n + plain(p.render(l)).length + 1, 0);
+    const kept = [...fresh];
+    while (kept.length > 1 && LANGS.some((l) => size(kept, l) > NOTE_CAP[l])) kept.pop();
+    kept.forEach((p) => used.add(key(p)));
+    for (const mv of ev.movers) usedEffects.add(`${mv.planet}:${GOOD_FOR[mv.planet].includes(houseFrom(signIndexOf(mv.sign), natalMoon)) ? 'good' : 'test'}:${houseFrom(signIndexOf(mv.sign), natalMoon)}`);
+    // Reading order: calendar events first, in the order they happen is not needed; keep priority order for a stable layout.
+    return all((l) => kept.map((p) => p.render(l)).join(' '));
   });
 }
 

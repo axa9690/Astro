@@ -97,8 +97,8 @@ export const masaName = (index: number): LocalizedText => {
 export const MASA_INDEX = { chaitra: 0, shravana: 4, bhadrapada: 5, ashwayuja: 6, magha: 10 } as const;
 
 export const PAKSHA: Record<'shukla' | 'krishna', LocalizedText> = {
-  shukla: lt(['Shukla', 'శుక్ల', 'शुक्ल', 'சுக்ல']),
-  krishna: lt(['Krishna', 'కృష్ణ', 'कृष्ण', 'கிருஷ்ண']),
+  shukla: lt(['Waxing (Shukla)', 'శుక్ల', 'शुक्ल', 'சுக்ல']),
+  krishna: lt(['Waning (Krishna)', 'కృష్ణ', 'कृष्ण', 'கிருஷ்ண']),
 };
 
 const TITHI: readonly Row[] = [
