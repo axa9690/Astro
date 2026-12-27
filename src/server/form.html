@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 Panchangam Report</title>
+<style>
+  :root { --ink:#1b1740; --gold:#b8862b; --saffron:#e8791a; --paper:#fff8ea; --line:#e6d6b0; --err:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui, "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 48px; }
+  header { text-align:center; padding:12px 0 4px; }
+  .om { font-size:40px; color:var(--saffron); line-height:1; }
+  h1 { font-size:22px; margin:6px 0 2px; }
+  p.sub { margin:0 0 16px; color:#5b5578; font-size:14px; }
+  form { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 0 rgba(184,134,43,.15); }
+  label { display:block; font-weight:600; font-size:14px; margin:12px 0 4px; }
+  input, select { width:100%; padding:10px 12px; font:inherit; border:1px solid #cdbf98; border-radius:10px; background:#fffdf7; color:var(--ink); }
+  input:focus, select:focus { outline:2px solid var(--saffron); outline-offset:1px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:12px; }
+  @media (max-width:520px) { .row, .row3 { grid-template-columns:1fr; } }
+  .hint { font-size:12.5px; color:#6b6488; margin-top:4px; }
+  fieldset { border:1px dashed var(--line); border-radius:10px; margin:16px 0 0; padding:4px 12px 12px; }
+  legend { font-size:13px; color:#6b6488; padding:0 6px; }
+  button { margin-top:18px; width:100%; padding:13px; font:inherit; font-weight:700; color:#fff; background:linear-gradient(#1f1a52,#15113a); border:0; border-radius:12px; cursor:pointer; }
+  button[disabled] { opacity:.6; cursor:progress; }
+  #msg { margin-top:14px; font-size:14px; }
+  #msg.err { color:var(--err); white-space:pre-line; }
+  #msg.ok a { color:var(--saffron); font-weight:700; }
+  .lang { display:flex; gap:8px; justify-content:center; margin:10px 0; flex-wrap:wrap; }
+  .lang label { margin:0; font-weight:500; }
+  .lang input { display:none; }
+  .lang span { display:inline-block; padding:6px 14px; border:1px solid var(--gold); border-radius:999px; cursor:pointer; font-size:14px; background:#fffdf7; }
+  .lang input:checked + span { background:var(--gold); color:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="om">ॐ</div>
+    <h1 id="t-title"></h1>
+    <p class="sub" id="t-sub"></p>
+  </header>
+
+  <div class="lang" id="langs" role="radiogroup" aria-label="Language">
+    <label><input type="radio" name="language" value="en" checked><span>English</span></label>
+    <label><input type="radio" name="language" value="te"><span>తెలుగు</span></label>
+    <label><input type="radio" name="language" value="hi"><span>हिन्दी</span></label>
+    <label><input type="radio" name="language" value="ta"><span>தமிழ்</span></label>
+  </div>
+
+  <form id="f" novalidate>
+    <label for="name" id="l-name"></label>
+    <input id="name" name="name" autocomplete="name" maxlength="40" required>
+
+    <div class="row">
+      <div>
+        <label for="gender" id="l-gender"></label>
+        <select id="gender" name="gender"><option value="male"></option><option value="female"></option><option value="other"></option></select>
+      </div>
+      <div>
+        <label for="chartStyle" id="l-chart"></label>
+        <select id="chartStyle" name="chartStyle"><option value="south"></option><option value="north"></option></select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div><label for="birthDate" id="l-date"></label><input id="birthDate" name="birthDate" type="date" min="1900-01-01" required></div>
+      <div><label for="birthTime" id="l-time"></label><input id="birthTime" name="birthTime" type="time" required></div>
+    </div>
+
+    <label for="placeName" id="l-place"></label>
+    <input id="placeName" name="placeName" list="places" autocomplete="off" maxlength="36" required>
+    <datalist id="places"></datalist>
+    <div class="hint" id="h-place"></div>
+
+    <div class="row3">
+      <div><label for="latitude" id="l-lat"></label><input id="latitude" name="latitude" inputmode="decimal" required></div>
+      <div><label for="longitude" id="l-lon"></label><input id="longitude" name="longitude" inputmode="decimal" required></div>
+      <div><label for="timeZone" id="l-tz"></label><input id="timeZone" name="timeZone" list="zones" value="Asia/Kolkata" required><datalist id="zones"></datalist></div>
+    </div>
+
+    <fieldset>
+      <legend id="l-contact"></legend>
+      <div class="row">
+        <div><label for="email" id="l-email"></label><input id="email" name="email" type="email" autocomplete="email"></div>
+        <div><label for="phone" id="l-phone"></label><input id="phone" name="phone" type="tel" autocomplete="tel"></div>
+      </div>
+      <div class="hint" id="h-contact"></div>
+    </fieldset>
+
+    <button type="submit" id="go"></button>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </form>
+</main>
+
+<script>
+const T = {
+  en: { title:'2027 Panchangam Report', sub:'Enter birth details to get your personal report as a PDF.', name:'Full name', gender:'Gender', male:'Male', female:'Female', other:'Other', chart:'Chart style', south:'South Indian', north:'North Indian', date:'Date of birth', time:'Time of birth', place:'Place of birth', placeHint:'Pick a city to fill latitude, longitude and time zone, or type them yourself.', lat:'Latitude (N+)', lon:'Longitude (E+)', tz:'Time zone', contact:'Optional contact', email:'Email', phone:'Phone', contactHint:'Not printed in the report and not stored.', go:'Create my PDF', working:'Preparing your report…', done:'Your report is ready.', open:'Open PDF', err:'Please fix the following:' },
+  te: { title:'2027 పంచాంగ ఫలితాల నివేదిక', sub:'జన్మ వివరాలు ఇవ్వండి; మీ వ్యక్తిగత నివేదిక PDF గా వస్తుంది.', name:'పూర్తి పేరు', gender:'లింగం', male:'పురుషుడు', female:'స్త్రీ', other:'ఇతర', chart:'జాతక పట్టిక శైలి', south:'దక్షిణ భారత', north:'ఉత్తర భారత', date:'పుట్టిన తేదీ', time:'పుట్టిన సమయం', place:'పుట్టిన ప్రదేశం', placeHint:'నగరాన్ని ఎంచుకుంటే అక్షాంశం, రేఖాంశం, టైమ్ జోన్ నిండుతాయి; లేదా మీరే టైప్ చేయండి.', lat:'అక్షాంశం (ఉ.+)', lon:'రేఖాంశం (తూ.+)', tz:'టైమ్ జోన్', contact:'ఐచ్ఛిక సంప్రదింపు', email:'ఇమెయిల్', phone:'ఫోన్', contactHint:'నివేదికలో ముద్రించబడదు, నిల్వ చేయబడదు.', go:'నా PDF తయారు చేయి', working:'మీ నివేదిక సిద్ధమవుతోంది…', done:'మీ నివేదిక సిద్ధంగా ఉంది.', open:'PDF తెరవండి', err:'దయచేసి ఇవి సరిచేయండి:' },
+  hi: { title:'2027 पंचांग फलादेश रिपोर्ट', sub:'जन्म विवरण भरें और अपनी व्यक्तिगत रिपोर्ट PDF में पाएँ।', name:'पूरा नाम', gender:'लिंग', male:'पुरुष', female:'महिला', other:'अन्य', chart:'कुंडली शैली', south:'दक्षिण भारतीय', north:'उत्तर भारतीय', date:'जन्म तिथि', time:'जन्म समय', place:'जन्म स्थान', placeHint:'शहर चुनने पर अक्षांश, देशांतर और समय क्षेत्र भर जाएँगे, या स्वयं लिखें।', lat:'अक्षांश (उ.+)', lon:'देशांतर (पू.+)', tz:'समय क्षेत्र', contact:'वैकल्पिक संपर्क', email:'ईमेल', phone:'फ़ोन', contactHint:'रिपोर्ट में नहीं छपेगा और सहेजा नहीं जाएगा।', go:'मेरी PDF बनाएँ', working:'आपकी रिपोर्ट तैयार हो रही है…', done:'आपकी रिपोर्ट तैयार है।', open:'PDF खोलें', err:'कृपया इन्हें ठीक करें:' },
+  ta: { title:'2027 பஞ்சாங்க பலன் அறிக்கை', sub:'பிறப்பு விவரங்களை உள்ளிட்டு உங்கள் தனிப்பட்ட அறிக்கையை PDF ஆகப் பெறுங்கள்.', name:'முழுப் பெயர்', gender:'பாலினம்', male:'ஆண்', female:'பெண்', other:'பிற', chart:'ஜாதக அட்டவணை பாணி', south:'தென்னிந்திய', north:'வட இந்திய', date:'பிறந்த தேதி', time:'பிறந்த நேரம்', place:'பிறந்த இடம்', placeHint:'நகரைத் தேர்ந்தெடுத்தால் அட்சரேகை, தீர்க்கரேகை, நேர மண்டலம் நிரம்பும்; அல்லது நீங்களே உள்ளிடுங்கள்.', lat:'அட்சரேகை (வ.+)', lon:'தீர்க்கரேகை (கி.+)', tz:'நேர மண்டலம்', contact:'விருப்பத் தொடர்பு', email:'மின்னஞ்சல்', phone:'தொலைபேசி', contactHint:'அறிக்கையில் அச்சிடப்படாது, சேமிக்கப்படாது.', go:'என் PDF-ஐ உருவாக்கு', working:'உங்கள் அறிக்கை தயாராகிறது…', done:'உங்கள் அறிக்கை தயார்.', open:'PDF-ஐத் திற', err:'தயவுசெய்து இவற்றைச் சரிசெய்யுங்கள்:' },
+};
+const $ = (id) => document.getElementById(id);
+const form = $('f');
+let lang = 'en';
+let places = [];
+
+function applyLang(l) {
+  lang = l; const t = T[l];
+  document.documentElement.lang = l;
+  const set = (id, v) => { $(id).textContent = v; };
+  set('t-title', t.title); set('t-sub', t.sub); set('l-name', t.name); set('l-gender', t.gender); set('l-chart', t.chart);
+  set('l-date', t.date); set('l-time', t.time); set('l-place', t.place); set('h-place', t.placeHint);
+  set('l-lat', t.lat); set('l-lon', t.lon); set('l-tz', t.tz); set('l-contact', t.contact); set('l-email', t.email);
+  set('l-phone', t.phone); set('h-contact', t.contactHint); set('go', t.go);
+  const opt = (sel, val, txt) => { sel.querySelector('option[value="' + val + '"]').textContent = txt; };
+  opt($('gender'), 'male', t.male); opt($('gender'), 'female', t.female); opt($('gender'), 'other', t.other);
+  opt($('chartStyle'), 'south', t.south); opt($('chartStyle'), 'north', t.north);
+}
+document.querySelectorAll('input[name=language]').forEach((r) => r.addEventListener('change', () => applyLang(r.value)));
+applyLang('en');
+
+try { $('zones').innerHTML = Intl.supportedValuesOf('timeZone').map((z) => '<option value="' + z + '">').join(''); } catch {}
+
+fetch('/api/places').then((r) => r.json()).then((p) => {
+  places = p;
+  $('places').innerHTML = p.map((x) => '<option value="' + x.name.replace(/"/g, '&quot;') + '">').join('');
+}).catch(() => {});
+
+$('placeName').addEventListener('input', () => {
+  const hit = places.find((p) => p.name === $('placeName').value);
+  if (hit) { $('latitude').value = hit.latitude; $('longitude').value = hit.longitude; $('timeZone').value = hit.timeZone; }
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = T[lang], msg = $('msg'), btn = $('go');
+  msg.className = ''; msg.textContent = t.working; btn.disabled = true;
+  const v = (id) => $(id).value.trim();
+  const body = {
+    language: lang, name: v('name'), gender: v('gender'), chartStyle: v('chartStyle'),
+    birthDate: v('birthDate'), birthTime: v('birthTime'), placeName: v('placeName'),
+    latitude: Number(v('latitude')), longitude: Number(v('longitude')), timeZone: v('timeZone'),
+    contact: { email: v('email') || undefined, phone: v('phone') || undefined },
+  };
+  try {
+    const res = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({ errors: ['Server error ' + res.status] }));
+      msg.className = 'err'; msg.textContent = t.err + '\n- ' + (j.errors || []).join('\n- ');
+      return;
+    }
+    const url = URL.createObjectURL(await res.blob());
+    msg.className = 'ok'; msg.textContent = t.done + ' ';
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t.open;
+    const d = document.createElement('a'); d.href = url; d.download = 'panchangam-2027-' + lang + '.pdf'; d.textContent = ' · PDF ↓';
+    msg.append(a, d);
+  } catch (err) {
+    msg.className = 'err'; msg.textContent = String(err);
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>

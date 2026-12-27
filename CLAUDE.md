@@ -1,0 +1,69 @@
+# Panchangam PDF core — project rules
+
+Standalone generator for the 2027 Vedic / Telugu Panchangam report PDF.
+**Out of scope for now:** database, auth, payments, user accounts, queues. Do not add them here.
+
+## Stack
+Node 20+, TypeScript (strict), `tsx` to run, Playwright Chromium for HTML→PDF, Handlebars for templating.
+
+## Architecture (keep it modular)
+- `src/types/report.ts` — the data contract. Change it first, then everything else follows.
+- `src/data/mock-chart.json` — mock input. All user-facing prose is a `LocalizedText` (en/te/hi/ta).
+- `src/astro.ts` — pure functions (sign, nakshatra, pada, house, dignity). No I/O.
+- `src/i18n.ts` — UI labels and name tables. Add a language here + in `LANGS` + `fonts.ts`.
+- `src/view-model.ts` — turns data + language into flat, ready-to-print strings. **Templates stay dumb.**
+- `src/chart-svg.ts` — South / North Indian chart SVG.
+- `src/fonts.ts` — font CSS (embedded base64 by default, Google Fonts link optional).
+- `src/templates/report.html` — the 7-page A4 template (gold frame, corner ornament symbol). Shared pieces live in `src/templates/partials/` (`frame`, `head`, `foot`), auto-registered by the generator.
+- `src/generate-pdf.ts` — CLI + `generateReportPdf()` API.
+- `src/engine/` — person details → `ReportData`: `ephemeris.ts` (astronomy-engine, Lahiri, lagna, ingresses, timezones), `panchang.ts`, `dasha.ts`, `predict.ts` (monthly ratings), `content.ts` + `lore.ts` + `names.ts` (4-language text), `build-report.ts` (`buildReport(PersonInput)`).
+- `src/server/` — outer layer: `index.ts` (http server) + `form.html` (intake form).
+
+## Mock-first workflow
+1. Edit `mock-chart.json` / the types, run `npm run typecheck`.
+2. `npm run generate:en` and `npm run generate:te` (then `hi`, `ta`, or `generate:all`).
+3. Open `out/report-<lang>.pdf` and check all 7 pages. Never build features against a real backend yet.
+4. A missing translation must fail loudly (`validateReport`), never fall back silently.
+
+## Print CSS rules
+- `@page { size: A4; margin: 14mm; }`; each `.page` is one A4 content box (182mm × 268mm), `break-after: page`, last page `auto`.
+- Always `-webkit-print-color-adjust: exact; print-color-adjust: exact;` or backgrounds vanish in the PDF.
+- Use `page.pdf({ preferCSSPageSize: true, printBackground: true })`.
+- Pages are fixed-height with `overflow: hidden`; the generator warns if any page's content overflows. Shorten text or tighten CSS — do not let content spill past page 7 (`TOTAL_PAGES` in view-model.ts).
+- No `position: fixed`, no viewport units, no JS-driven layout.
+
+## Multi-language font safety
+- Latin: Noto Sans. Telugu: Noto Sans Telugu. Devanagari: Noto Sans Devanagari. Tamil: Noto Sans Tamil.
+- Fonts are embedded as base64 `@font-face` from `@fontsource/*` (Google Fonts files) so rendering is offline and deterministic. `--fonts=google` switches to `<link>` tags.
+- Always `await document.fonts.ready` before `page.pdf()`; the generator also fails if any `FontFace` errored.
+- Avoid symbol/emoji characters in text (no ●, →, ✦, astro glyphs). Draw ornaments with CSS/SVG. Indic text needs generous `line-height` (see `--lh`).
+- Keep digits Latin (0-9) in all languages for Panchangam readability.
+- Translations were drafted by an AI: have a native reader review te/hi/ta before shipping to customers.
+
+## Code style
+Strict TS, no `any`, small pure functions, no globals. Validate input at the edge (`validateReport`).
+
+## Local Chromium
+`npm run setup` installs Playwright's Chromium. To use another binary set `CHROMIUM_PATH` (and optionally `CHROMIUM_ARGS`, space separated, e.g. `--no-sandbox` inside containers).
+
+## Page plan (7 pages)
+1 blessing + cover + birth profile/chart + Subha Suchanalu & Vaaralu · 2 birth panchangam, planets, Rashi Phala · 3 transits + 12-month heat strip · 4 career, finances · 5 health, relationships · 6 love (21+ only) + month-by-month notes · 7 auspicious dates, remedies (always last), disclaimer.
+
+## Content rules
+- Blessing (ॐ, गुरुभ्यो नमः, Lalitha slokam, 2 lines) is fixed Devanagari for every language, set in `i18n.ts` (`BLESSING`). Never translate or alter it.
+- Love/intimacy section is shown only if the person is 21+ (`ADULT_AGE` in `astro.ts`). Under 21 it is omitted and the page count stays 7. Test with `--as-of=YYYY-MM-DD`. Keep the tone tasteful, non-explicit.
+- Rashi Phala (Aayam/Vyayam/Raja Pujyam/Avamanam) values are PLACEHOLDERS (`isPlaceholder: true`) until real Ugadi Panchangam figures are supplied.
+- Each outlook category has `monthly` ratings (12 values, 1–5); best months = rated 4+.
+
+## Using it as a module
+Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data, lang, opts)` validates, renders and returns `{ pdf, html, pages, warnings }`; `renderPanchangamPdfs(data, langs)` shares one browser; `generateReportPdf(browser, …)` for batches. Consumers import `ReportData` from the same entry. Verify with `npm run smoke`. Install elsewhere as a local dependency (`npm i ../panchangam-pdf`); the consumer needs `tsx` or a TS build step.
+
+## Outer layer (person → PDF)
+- `npm run serve` (PORT, HOST env; default 127.0.0.1:3000). `POST /api/report` takes JSON `{language, name, gender, birthDate, birthTime, placeName, latitude, longitude, timeZone, chartStyle, contact?}` and returns the PDF; `?format=json` returns the computed `ReportData`.
+- Limits: name ≤ 40 chars, place ≤ 36 chars (longer text overflows page 1 in Tamil), body ≤ 16 KB, 10 requests/min per address, 2 PDFs rendered in parallel.
+- `contact` (email/phone) is validated and dropped: never stored, logged or printed. Add delivery later in a separate module.
+- Chart accuracy: Lahiri ayanamsa (linear model), mean node for Rahu, Moon/planets from astronomy-engine. Verify with `npm run check:engine` after touching `src/engine`.
+- Predictions are rule-based from transits (Moon-based gochara) and dasha; text lives in `content.ts`. All te/hi/ta text is AI-drafted and needs native review.
+- Festival dates use tithi at a fixed Hyderabad reference (sunrise/midday/evening/night per festival); verify against a printed Panchangam before shipping.
+- Rashi Phala stays a flagged placeholder until `src/data/rashi-phala-2027.json` is filled with real Ugadi Panchangam values (one entry per Moon sign).
+- Person names and places are printed as typed in every language (no transliteration yet).

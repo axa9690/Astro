@@ -1,0 +1,469 @@
+/**
+ * Turns `ReportData` + a language into a flat, ready-to-print view model.
+ * All formatting, translation, derivation and SVG generation happens here,
+ * so `report.html` only has to loop and print strings.
+ */
+import {
+  degreeInSign,
+  dignityOf,
+  houseFrom,
+  isAdult,
+  nakshatraIndex,
+  nakshatraLord,
+  padaOf,
+  parseIsoDate,
+  signIndex,
+  signIndexOf,
+  type Dignity,
+} from './astro';
+import { northIndianChartSvg, southIndianChartSvg, type ChartInput } from './chart-svg';
+import type { FontSetup } from './fonts';
+import {
+  fill,
+  formatDate,
+  formatLongDate,
+  formatWeekdayShort,
+  BLESSING,
+  labelsFor,
+  LAGNA_ABBR,
+  monthLongName,
+  monthName,
+  OM,
+  NAKSHATRA_NAMES,
+  PLANET_ABBR,
+  PLANET_COLORS,
+  planetName,
+  signLabel,
+  SIGN_NAMES,
+  weekdayName,
+  type Labels,
+} from './i18n';
+import {
+  PLANET_KEYS,
+  SIGN_KEYS,
+  type ChartStyle,
+  type Lang,
+  type OutlookCategory,
+  type PlanetKey,
+  type Rating,
+  type ReportData,
+  type SlowPlanetTransit,
+} from './types/report';
+
+/** Pages in the finished report. The generator fails if the PDF has a different count. */
+export const TOTAL_PAGES = 7;
+
+// ───────────────────────── View-model types ─────────────────────────
+
+export interface KeyValue {
+  label: string;
+  value: string;
+}
+
+export interface PositionRow {
+  chip: string;
+  color: string;
+  name: string;
+  sign: string;
+  degree: string;
+  nakshatra: string;
+  house: string;
+  status: string;
+}
+
+export interface TransitRow {
+  period: string;
+  sign: string;
+  houseLagna: string;
+  houseMoon: string;
+}
+
+export interface TransitCard {
+  chip: string;
+  color: string;
+  name: string;
+  rows: TransitRow[];
+  effect: string;
+}
+
+export interface OutlookCard {
+  key: OutlookCategory;
+  title: string;
+  accent: string;
+  dots: { on: boolean }[];
+  ratingText: string;
+  summary: string;
+  points: { title: string; text: string }[];
+  bestMonthsLabel: string;
+  months: string[];
+  cautionLabel: string;
+  caution: string;
+}
+
+export interface RemedyItem {
+  chip: string;
+  color: string;
+  planet: string;
+  day: string;
+  text: string;
+}
+
+export interface ViewModel {
+  lang: Lang;
+  title: string;
+  fontHead: string;
+  fontStack: string;
+  lineHeight: number;
+  proseScale: number;
+  totalPages: number;
+  labels: Labels;
+  om: string;
+  blessing: { gurubhyo: string; slokaLines: readonly string[] };
+  glance: {
+    heading: string;
+    rashiLine: string;
+    bars: { label: string; value: number; pct: number; tone: 'good' | 'cost' | 'honour' | 'warn' }[];
+    note: string;
+  };
+  strip: {
+    months: string[];
+    rows: { title: string; accent: string; cells: { n: Rating; color: string }[] }[];
+    legend: { n: number; color: string }[];
+  };
+  monthNotes: { month: string; text: string; rating: Rating }[];
+  /** Null when the person is under 21: the whole section is then left out. */
+  love: OutlookCard | null;
+  cover: {
+    banner: string;
+    title: string;
+    subtitle: string;
+    preparedFor: string;
+    name: string;
+    rajaLine: string;
+    themeLabel: string;
+    theme: string;
+  };
+  profile: KeyValue[];
+  chart: { svg: string; caption: string };
+  panchangam: KeyValue[];
+  positions: PositionRow[];
+  transits: TransitCard[];
+  nodesLine: string;
+  outlookWork: OutlookCard[];
+  outlookLife: OutlookCard[];
+  remedies: RemedyItem[];
+  lucky: {
+    weekdays: string[];
+    numbers: string[];
+    colors: { name: string; hex: string }[];
+    gemstone: string;
+    direction: string;
+  };
+  auspicious: { date: string; weekday: string; label: string }[];
+  footer: { name: string; sample: string };
+}
+
+// ───────────────────────── Small formatters ─────────────────────────
+
+/** 23.753 → "23°45'" */
+export function formatDms(deg: number): string {
+  let d = Math.floor(deg);
+  let m = Math.round((deg - d) * 60);
+  if (m === 60) {
+    d += 1;
+    m = 0;
+  }
+  return `${d}°${String(m).padStart(2, '0')}'`;
+}
+
+const formatCoords = (lat: number, lon: number): string =>
+  `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? 'E' : 'W'}`;
+
+const CATEGORY_ACCENT: Record<OutlookCategory, string> = {
+  career: '#2B2371',
+  finances: '#B8860B',
+  health: '#2E8B57',
+  relationships: '#B5301F',
+  love: '#B8467F',
+};
+
+/** Heat colours for the month strip, index = rating - 1. Each step is also readable as a printed number. */
+const HEAT: readonly string[] = ['#E8A99F', '#F3CFA6', '#F6E7C1', '#BFE0C2', '#6DB584'];
+const heat = (n: Rating): string => HEAT[n - 1] ?? '#F6E7C1';
+const RASHI_BAR_MAX = 14;
+
+const todayIso = (): string => new Date().toISOString().slice(0, 10);
+
+const NEUTRAL_DIGNITY: Dignity = 'none';
+
+// ───────────────────────── Builder ─────────────────────────
+
+export interface BuildOptions {
+  fonts: FontSetup;
+  /** Overrides `data.meta.chartStyle`. */
+  chartStyle?: ChartStyle;
+  /** Date used for the 21+ check, "YYYY-MM-DD". Defaults to today. */
+  asOf?: string;
+}
+
+export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions): ViewModel {
+  const labels = labelsFor(lang);
+  const name = data.person.name[lang];
+
+  const lagnaIdx = signIndex(data.chart.lagnaLongitude);
+  const moon = data.chart.planets.find((p) => p.planet === 'moon');
+  if (!moon) throw new Error('chart.planets is missing the Moon');
+  const moonIdx = signIndex(moon.longitude);
+  const moonNak = nakshatraIndex(moon.longitude);
+  const nakName = (idx: number): string => NAKSHATRA_NAMES[idx]?.[lang] ?? '';
+
+  const planetByKey = new Map(data.chart.planets.map((p) => [p.planet, p] as const));
+  const abbr = (p: PlanetKey): string => PLANET_ABBR[p][lang];
+
+  // ── Cover ──
+  const birthDate = parseIsoDate(data.person.birth.date);
+  const cover = {
+    banner: `${data.year.samvatsara[lang]} ${labels.samvatsaraSuffix} · ${labels.ugadi} ${formatLongDate(parseIsoDate(data.year.ugadi), lang)}`,
+    title: labels.reportTitle,
+    subtitle: labels.reportSubtitle,
+    preparedFor: labels.preparedFor,
+    name,
+    rajaLine: fill(labels.rajaLine, { planet: planetName(data.year.raja, lang) }),
+    themeLabel: labels.yearTheme,
+    theme: data.year.theme[lang],
+  };
+
+  // ── Profile card ──
+  const genderLabel =
+    data.person.gender === 'male' ? labels.genderMale : data.person.gender === 'female' ? labels.genderFemale : labels.genderOther;
+
+  const firstAd = data.dasha.antardashas[0];
+  const secondAd = data.dasha.antardashas[1];
+  const mdName = planetName(data.dasha.mahadasha, lang);
+  const dashaText =
+    firstAd && secondAd
+      ? fill(labels.dashaLine, {
+          md: mdName,
+          ad1: planetName(firstAd.planet, lang),
+          date: formatDate(parseIsoDate(firstAd.to), lang, true),
+          ad2: planetName(secondAd.planet, lang),
+        })
+      : fill(labels.dashaLineSingle, { md: mdName, ad1: firstAd ? planetName(firstAd.planet, lang) : '' });
+
+  const profile: KeyValue[] = [
+    { label: labels.gender, value: genderLabel },
+    { label: labels.dob, value: formatLongDate(birthDate, lang) },
+    { label: labels.tob, value: `${data.person.birth.time} · ${data.person.birth.timezoneLabel}` },
+    { label: labels.pob, value: data.person.birth.place[lang] },
+    { label: labels.coordinates, value: formatCoords(data.person.birth.latitude, data.person.birth.longitude) },
+    {
+      label: labels.lagna,
+      value: `${signLabel(SIGN_KEYS[lagnaIdx] ?? 'mesha', lang, true)} · ${formatDms(degreeInSign(data.chart.lagnaLongitude))}`,
+    },
+    { label: labels.rashi, value: signLabel(SIGN_KEYS[moonIdx] ?? 'mesha', lang, true) },
+    { label: labels.nakshatra, value: `${nakName(moonNak)} · ${labels.pada} ${padaOf(moon.longitude)}` },
+    { label: labels.starLord, value: planetName(nakshatraLord(moonNak), lang) },
+    { label: labels.ayanamsa, value: `${labels.lahiri} · ${formatDms(data.meta.ayanamsa.degrees)}` },
+    { label: labels.runningDasha, value: dashaText },
+  ];
+
+  // ── Panchangam grid (birth) ──
+  const bp = data.birthPanchangam;
+  const panchangam: KeyValue[] = [
+    { label: labels.samvatsara, value: bp.samvatsara[lang] },
+    { label: labels.masa, value: bp.masa[lang] },
+    { label: labels.paksha, value: bp.paksha[lang] },
+    { label: labels.tithi, value: bp.tithi[lang] },
+    { label: labels.vara, value: bp.vara[lang] },
+    { label: labels.nakshatra, value: nakName(moonNak) },
+    { label: labels.yoga, value: bp.yoga[lang] },
+    { label: labels.karana, value: bp.karana[lang] },
+  ];
+
+  // ── Chart ──
+  const style = opts.chartStyle ?? data.meta.chartStyle;
+  const chartInput: ChartInput = {
+    lagnaSignIdx: lagnaIdx,
+    placements: data.chart.planets.map((p) => ({
+      planet: p.planet,
+      signIdx: signIndex(p.longitude),
+      retrograde: p.retrograde,
+    })),
+    abbr,
+    lagnaLabel: LAGNA_ABBR[lang],
+    color: (p) => PLANET_COLORS[p],
+    signName: (idx) => SIGN_NAMES[SIGN_KEYS[idx] ?? 'mesha'][lang],
+    centerTitle: labels.chartCenter,
+    centerSub: formatDate(birthDate, lang, true),
+  };
+  const chart = {
+    svg: style === 'south' ? southIndianChartSvg(chartInput) : northIndianChartSvg(chartInput),
+    caption: `${labels.birthChart} · ${style === 'south' ? labels.southStyle : labels.northStyle}`,
+  };
+
+  // ── Positions table ──
+  const dignityLabel = (d: Dignity): string =>
+    d === 'exalted' ? labels.exalted : d === 'own' ? labels.own : d === 'debilitated' ? labels.debilitated : '';
+
+  const positions: PositionRow[] = [
+    {
+      chip: LAGNA_ABBR[lang],
+      color: '#17133F',
+      name: labels.lagnaShort,
+      sign: signLabel(SIGN_KEYS[lagnaIdx] ?? 'mesha', lang),
+      degree: formatDms(degreeInSign(data.chart.lagnaLongitude)),
+      nakshatra: `${nakName(nakshatraIndex(data.chart.lagnaLongitude))} · ${padaOf(data.chart.lagnaLongitude)}`,
+      house: '1',
+      status: '',
+    },
+    ...PLANET_KEYS.map((key): PositionRow => {
+      const p = planetByKey.get(key);
+      if (!p) throw new Error(`Missing planet ${key}`);
+      const idx = signIndex(p.longitude);
+      const status = [p.retrograde ? labels.retro : '', dignityLabel(key === 'rahu' || key === 'ketu' ? NEUTRAL_DIGNITY : dignityOf(key, idx))]
+        .filter(Boolean)
+        .join(', ');
+      return {
+        chip: abbr(key),
+        color: PLANET_COLORS[key],
+        name: planetName(key, lang),
+        sign: signLabel(SIGN_KEYS[idx] ?? 'mesha', lang),
+        degree: formatDms(degreeInSign(p.longitude)),
+        nakshatra: `${nakName(nakshatraIndex(p.longitude))} · ${padaOf(p.longitude)}`,
+        house: String(houseFrom(idx, lagnaIdx)),
+        status,
+      };
+    }),
+  ];
+
+  // ── Transits ──
+  const transitCard = (t: SlowPlanetTransit): TransitCard => ({
+    chip: abbr(t.planet),
+    color: PLANET_COLORS[t.planet],
+    name: planetName(t.planet, lang),
+    rows: t.segments.map((seg) => {
+      const idx = signIndexOf(seg.sign);
+      return {
+        period: `${formatDate(parseIsoDate(seg.from), lang)} – ${formatDate(parseIsoDate(seg.to), lang)}`,
+        sign: signLabel(seg.sign, lang),
+        houseLagna: String(houseFrom(idx, lagnaIdx)),
+        houseMoon: String(houseFrom(idx, moonIdx)),
+      };
+    }),
+    effect: t.effect[lang],
+  });
+  const transits = [transitCard(data.transits.saturn), transitCard(data.transits.jupiter)];
+  const nodesLine = fill(labels.nodesLine, {
+    rahu: signLabel(data.transits.nodes.rahuSign, lang),
+    ketu: signLabel(data.transits.nodes.ketuSign, lang),
+    until: formatLongDate(parseIsoDate(data.transits.nodes.until), lang),
+  });
+
+  // ── Outlook cards ──
+  const outlook = (key: OutlookCategory): OutlookCard => {
+    const p = data.predictions[key];
+    return {
+      key,
+      title: labels[key],
+      accent: CATEGORY_ACCENT[key],
+      dots: [1, 2, 3, 4, 5].map((n) => ({ on: n <= p.rating })),
+      ratingText: `${labels.outlookRating} ${p.rating}/5`,
+      summary: p.summary[lang],
+      points: p.points.map((pt) => ({ title: pt.title[lang], text: pt.text[lang] })),
+      bestMonthsLabel: labels.bestMonths,
+      months: p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
+      cautionLabel: labels.caution,
+      caution: p.caution[lang],
+    };
+  };
+
+  // ── Remedies / lucky / dates ──
+  const remedies: RemedyItem[] = data.remedies.map((r) => ({
+    chip: abbr(r.planet),
+    color: PLANET_COLORS[r.planet],
+    planet: planetName(r.planet, lang),
+    day: weekdayName(r.weekday, lang),
+    text: r.text[lang],
+  }));
+
+  const lucky = {
+    weekdays: data.lucky.weekdays.map((w) => weekdayName(w, lang)),
+    numbers: data.lucky.numbers.map(String),
+    colors: data.lucky.colors.map((c) => ({ name: c.name[lang], hex: c.hex })),
+    gemstone: data.lucky.gemstone[lang],
+    direction: data.lucky.direction[lang],
+  };
+
+  const auspicious = data.auspiciousDates.map((a) => {
+    const d = parseIsoDate(a.date);
+    return { date: formatDate(d, lang), weekday: formatWeekdayShort(d, lang), label: a.label[lang] };
+  });
+
+  // ── Rashi phala (Aayam / Vyayam / Raja Pujyam / Avamanam) ──
+  const rp = data.year.rashiPhala;
+  const bar = (label: string, value: number, tone: 'good' | 'cost' | 'honour' | 'warn') => ({
+    label,
+    value,
+    pct: Math.round((Math.min(value, RASHI_BAR_MAX) / RASHI_BAR_MAX) * 100),
+    tone,
+  });
+  const glance = {
+    heading: labels.yearAtGlance,
+    rashiLine: fill(labels.rashiLine, { rashi: signLabel(SIGN_KEYS[moonIdx] ?? 'mesha', lang) }),
+    bars: [
+      bar(labels.aayam, rp.aayam, 'good'),
+      bar(labels.vyayam, rp.vyayam, 'cost'),
+      bar(labels.rajapujyam, rp.rajapujyam, 'honour'),
+      bar(labels.avamanam, rp.avamanam, 'warn'),
+    ],
+    note: rp.isPlaceholder ? labels.placeholderNote : '',
+  };
+
+  // ── 12-month strip and notes ──
+  const showLove = isAdult(data.person.birth.date, opts.asOf ?? todayIso());
+  const stripCategories: OutlookCategory[] = ['career', 'finances', 'health', 'relationships', ...(showLove ? (['love'] as const) : [])];
+  const strip = {
+    months: Array.from({ length: 12 }, (_, i) => monthName(i + 1, lang)),
+    rows: stripCategories.map((key) => ({
+      title: labels[key],
+      accent: CATEGORY_ACCENT[key],
+      cells: data.predictions[key].monthly.map((n) => ({ n, color: heat(n) })),
+    })),
+    legend: ([1, 2, 3, 4, 5] as const).map((n) => ({ n, color: heat(n) })),
+  };
+  // A month's overall mood is the average of the categories shown, rounded.
+  const monthNotes = data.monthThemes.map((theme, i) => {
+    const avg = stripCategories.reduce((s, k) => s + (data.predictions[k].monthly[i] ?? 3), 0) / stripCategories.length;
+    return { month: monthLongName(i + 1, lang), text: theme[lang], rating: Math.max(1, Math.min(5, Math.round(avg))) as Rating };
+  });
+
+  return {
+    lang,
+    title: `${labels.reportTitle} – ${name}`,
+    fontHead: opts.fonts.head,
+    fontStack: opts.fonts.stack,
+    lineHeight: opts.fonts.lineHeight,
+    proseScale: opts.fonts.proseScale,
+    totalPages: TOTAL_PAGES,
+    labels,
+    om: OM,
+    blessing: BLESSING,
+    glance,
+    strip,
+    monthNotes,
+    love: showLove ? outlook('love') : null,
+    cover,
+    profile,
+    chart,
+    panchangam,
+    positions,
+    transits,
+    nodesLine,
+    outlookWork: [outlook('career'), outlook('finances')],
+    outlookLife: [outlook('health'), outlook('relationships')],
+    remedies,
+    lucky,
+    auspicious,
+    footer: { name, sample: data.meta.isSample ? labels.sampleNote : '' },
+  };
+}

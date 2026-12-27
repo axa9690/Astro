@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+{{{fontHead}}}
+<style>
+/* ───────────── Print setup ───────────── */
+@page { size: A4; margin: 14mm; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+:root {
+  --indigo-900: #17133F;
+  --indigo-700: #2B2371;
+  --indigo-100: #E9E6F7;
+  --saffron: #F08A24;
+  --saffron-soft: #FBE3BF;
+  --gold: #C9962E;
+  --gold-soft: #F6E7C1;
+  --kumkum: #B5301F;
+  --paper: #FFF9EC;
+  --ink: #221E3A;
+  --muted: #6F6A8A;
+  --line: #E6D9B8;
+  --font: {{{fontStack}}};
+  --lh: {{lineHeight}};
+  --ps: {{proseScale}}; /* prose scale: shrinks paragraph text for longer scripts */
+}
+
+html { background: var(--paper); }
+
+body {
+  font-family: var(--font);
+  font-size: 9pt;
+  line-height: var(--lh);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* One .page = one A4 content box (210x297 minus 14mm margins). 268mm leaves 1mm
+   of rounding slack so Chromium never spills a blank extra page. The border is the gold page frame. */
+.page {
+  width: 182mm;
+  height: 268mm;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4.2mm;
+  padding: 3.4mm;
+  border: 0.35mm solid var(--gold);
+  border-radius: 1.6mm;
+  box-shadow: inset 0 0 0 1.1mm var(--paper), inset 0 0 0 1.4mm #EADBB2;
+  page-break-after: always;
+  break-after: page;
+  break-inside: avoid;
+}
+.page:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+/* Corner ornaments (symbol #corner is defined once below). */
+.corner { position: absolute; width: 9mm; height: 9mm; }
+.corner.tl { top: 0; left: 0; }
+.corner.tr { top: 0; right: 0; transform: scaleX(-1); }
+.corner.bl { bottom: 0; left: 0; transform: scaleY(-1); }
+.corner.br { bottom: 0; right: 0; transform: scale(-1, -1); }
+
+/* ───────────── Shared components ───────────── */
+.card {
+  background: #fff;
+  border: 0.3mm solid var(--line);
+  border-radius: 2.5mm;
+  padding: 3.4mm 4.5mm;
+}
+
+.card > h2,
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 2.2mm;
+  font-size: 11pt;
+  font-weight: 700;
+  color: var(--indigo-700);
+  padding-bottom: 1.6mm;
+  margin-bottom: 2.2mm;
+  border-bottom: 0.3mm solid var(--gold-soft);
+}
+.card > h2::before,
+.section-title::before {
+  content: "";
+  flex: none;
+  width: 2.4mm;
+  height: 2.4mm;
+  background: var(--saffron);
+  transform: rotate(45deg);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6.4mm;
+  height: 5mm;
+  padding: 0 1.3mm;
+  border-radius: 2.5mm;
+  color: #fff;
+  font-size: 7.6pt;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.running-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--indigo-900);
+  color: #FFE9B0;
+  border-radius: 2mm;
+  padding: 1.6mm 4mm;
+  font-size: 8.4pt;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.running-head span:last-child { color: #D9D4F0; font-weight: 400; }
+.rh-title { display: inline-flex; align-items: center; gap: 2.4mm; }
+.om { font-family: 'Noto Sans Devanagari', var(--font); font-size: 12pt; font-weight: 700; color: var(--saffron); line-height: 1; }
+
+.page-foot {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding-top: 1.8mm;
+  border-top: 0.2mm solid var(--line);
+  font-size: 7.4pt;
+  color: var(--muted);
+}
+
+table { border-collapse: collapse; width: 100%; }
+th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 7.6pt;
+  color: var(--muted);
+  padding: 0.9mm 1.6mm;
+  border-bottom: 0.4mm solid var(--gold);
+  line-height: 1.3;
+}
+td {
+  font-size: 8.5pt;
+  line-height: 1.35;
+  padding: 0.3mm 1.6mm;
+  border-bottom: 0.2mm solid #EFE6CC;
+  vertical-align: middle;
+}
+tbody tr:nth-child(even) td { background: #FFFBF1; }
+td.num, th.num { text-align: center; }
+
+.note { margin-top: 1.6mm; font-size: 7.2pt; color: var(--muted); }
+
+/* ───────────── Page 1 ───────────── */
+.blessing {
+  flex: none;
+  text-align: center;
+  padding: 2.4mm 4mm 2.6mm;
+  background: linear-gradient(180deg, #FFF3D6 0%, var(--paper) 100%);
+  border: 0.3mm solid var(--gold);
+  border-radius: 2.5mm;
+  font-family: 'Noto Sans Devanagari', var(--font);
+  line-height: 1.55;
+}
+.blessing .g { font-size: 12pt; font-weight: 700; color: var(--indigo-700); }
+.blessing .om-big { font-size: 20pt; color: var(--saffron); margin-right: 1.5mm; vertical-align: -1mm; }
+.blessing .sloka { margin-top: 0.6mm; font-size: 10.4pt; font-weight: 600; color: var(--indigo-900); }
+.blessing .sloka span { display: block; }
+
+.cover {
+  position: relative;
+  flex: none;
+  min-height: 54mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 6mm 9mm 5mm;
+  border-radius: 3mm;
+  color: #fff;
+  background: linear-gradient(135deg, var(--indigo-900) 0%, var(--indigo-700) 60%, #4B2F7C 100%);
+}
+.cover .orn {
+  position: absolute;
+  right: -18mm;
+  top: -24mm;
+  width: 84mm;
+  height: 84mm;
+}
+.cover-main { position: relative; }
+.banner {
+  display: inline-block;
+  background: var(--saffron);
+  color: var(--indigo-900);
+  font-weight: 700;
+  font-size: 8.4pt;
+  padding: 0.8mm 3.4mm;
+  border-radius: 10mm;
+}
+.cover-title {
+  margin-top: 3mm;
+  max-width: 118mm;
+  font-size: 22pt;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #FFE9B0;
+}
+.cover-sub { margin-top: 1mm; font-size: 10pt; color: #DAD5F2; }
+.cover-for { margin-top: 3mm; display: flex; align-items: baseline; gap: 3mm; }
+.cover-for span { font-size: 8.4pt; color: #BDB7E0; }
+.cover-for strong { font-size: 15pt; font-weight: 700; color: #fff; }
+.cover-foot {
+  position: relative;
+  margin-top: 3.4mm;
+  padding-top: 2.4mm;
+  border-top: 0.3mm solid rgba(246, 231, 193, 0.5);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8mm;
+}
+.cover-foot .theme-label { font-size: 8pt; font-weight: 700; color: var(--saffron); }
+.cover-foot .theme { margin-top: 0.4mm; font-size: calc(9.2pt * var(--ps)); color: #F1EEFC; max-width: 112mm; }
+.cover-foot .raja { font-size: 8.2pt; font-weight: 600; color: #FFE9B0; text-align: right; max-width: 46mm; }
+
+.row-1 { display: grid; grid-template-columns: 94mm 1fr; gap: 4.2mm; flex: none; }
+
+.kv { display: grid; grid-template-columns: 26mm 1fr; column-gap: 3mm; row-gap: 0.6mm; }
+.kv dt { font-size: 7.9pt; color: var(--muted); }
+.kv dd { font-size: 8.8pt; font-weight: 600; }
+
+.chart-card { display: flex; flex-direction: column; }
+.chart-box { width: 100%; aspect-ratio: 1 / 1; }
+.chart-cap { margin-top: 1.6mm; text-align: center; font-size: 7.4pt; color: var(--muted); }
+
+.lucky-items { display: flex; flex-wrap: wrap; gap: 2.4mm 8mm; }
+.li .k { font-size: 7.8pt; color: var(--muted); }
+.li .v { margin-top: 0.6mm; font-size: 8.8pt; font-weight: 600; display: flex; flex-wrap: wrap; gap: 1.2mm 2.4mm; align-items: center; }
+.pill { background: var(--indigo-100); color: var(--indigo-900); font-size: 8pt; font-weight: 600; padding: 0.3mm 2.2mm; border-radius: 5mm; }
+.swatch {
+  display: inline-block;
+  width: 3.4mm;
+  height: 3.4mm;
+  border-radius: 50%;
+  border: 0.3mm solid #B9AE8C;
+  vertical-align: middle;
+  margin-right: 1.2mm;
+}
+
+/* ───────────── Page 2 ───────────── */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+.tile {
+  background: var(--paper);
+  border: 0.3mm solid var(--line);
+  border-top: 0.9mm solid var(--saffron);
+  border-radius: 1.5mm;
+  padding: 2.2mm 3mm 2.4mm;
+}
+.tile .k { font-size: 7.8pt; color: var(--muted); }
+.tile .v { margin-top: 0.4mm; font-size: 10.4pt; font-weight: 700; color: var(--indigo-700); }
+
+.pos td.name { font-weight: 600; }
+
+.rashi-line { margin: -0.6mm 0 2.4mm; font-size: 8.4pt; color: var(--muted); }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 7mm; }
+.bar-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 8.6pt; font-weight: 600; }
+.bar-top b { font-size: 12pt; color: var(--bar); }
+.track { margin-top: 1mm; height: 2.6mm; border-radius: 2mm; background: #F1E8CF; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 2mm; background: var(--bar); }
+.bar.good { --bar: #2E8B57; }
+.bar.cost { --bar: #B8860B; }
+.bar.honour { --bar: #2B2371; }
+.bar.warn { --bar: #B5301F; }
+
+/* ───────────── Page 3 ───────────── */
+.transit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.transit h3 {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  font-size: 10pt;
+  font-weight: 700;
+  color: var(--indigo-700);
+  margin-bottom: 1.6mm;
+}
+.transit td { font-size: 8.2pt; padding: 0.6mm 1.2mm; }
+.transit td:first-child { white-space: nowrap; }
+.transit th { font-size: 7.2pt; padding: 1mm 1.2mm; }
+.effect { margin-top: 2mm; font-size: calc(8.2pt * var(--ps)); }
+
+.nodes {
+  margin-top: 2.4mm;
+  background: var(--indigo-100);
+  border-radius: 1.5mm;
+  padding: 1.8mm 3.5mm;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: var(--indigo-900);
+}
+
+.strip { display: grid; grid-template-columns: 30mm repeat(12, 1fr); gap: 0.9mm; align-items: center; }
+.strip .mh { text-align: center; font-size: 7pt; color: var(--muted); line-height: 1.2; }
+.strip .rowname { font-size: 8.2pt; font-weight: 700; padding-right: 1mm; }
+.strip .cell { height: 6.4mm; border-radius: 1mm; display: flex; align-items: center; justify-content: center; font-size: 7.6pt; font-weight: 700; color: rgba(34, 30, 58, 0.78); }
+.legend { margin-top: 2.6mm; display: flex; align-items: center; justify-content: flex-end; gap: 1.2mm; font-size: 7.4pt; color: var(--muted); }
+.legend .cell { width: 6mm; height: 4.4mm; border-radius: 0.8mm; display: flex; align-items: center; justify-content: center; font-weight: 700; color: rgba(34, 30, 58, 0.78); }
+.legend .lt { margin: 0 1.4mm; }
+
+/* ───────────── Category cards (pages 4–6) ───────────── */
+.outlook { border-top: 1.2mm solid var(--accent); display: flex; flex-direction: column; padding: 3.6mm 5mm 4mm; }
+.outlook-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.2mm; gap: 4mm; }
+.outlook-head h2 { font-size: 13pt; font-weight: 700; color: var(--accent); }
+.adults { font-size: 7.4pt; color: var(--muted); font-weight: 400; margin-top: 0.4mm; }
+.rating { display: flex; align-items: center; gap: 1mm; flex: none; }
+.rating .txt { font-size: 7.6pt; color: var(--muted); margin-right: 1mm; }
+.dot {
+  display: inline-block;
+  width: 2.5mm;
+  height: 2.5mm;
+  border-radius: 50%;
+  border: 0.3mm solid var(--accent);
+}
+.dot.on { background: var(--accent); }
+.outlook .summary { font-size: calc(9pt * var(--ps)); }
+.points { margin-top: 3mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.pt { background: var(--paper); border-radius: 1.8mm; border-left: 0.9mm solid var(--accent); padding: 2.2mm 3.2mm 2.6mm; }
+.pt h4 { font-size: calc(9pt * var(--ps)); font-weight: 700; color: var(--accent); margin-bottom: 0.8mm; }
+.pt p { font-size: calc(8.5pt * var(--ps)); }
+.outlook .meta { margin-top: 3mm; display: flex; flex-direction: column; gap: 1.8mm; }
+.months { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2mm; }
+.months .lbl { font-size: 7.8pt; color: var(--muted); margin-right: 1mm; }
+.month {
+  background: var(--gold-soft);
+  color: var(--indigo-900);
+  font-size: 7.8pt;
+  font-weight: 600;
+  padding: 0.3mm 2mm;
+  border-radius: 5mm;
+}
+.caution {
+  border-left: 0.9mm solid var(--accent);
+  padding-left: 2.4mm;
+  font-size: calc(8.3pt * var(--ps));
+}
+.caution b { color: var(--accent); font-weight: 700; margin-right: 1mm; }
+
+/* ───────────── Page 6: month notes ───────────── */
+.notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6mm; }
+.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--mc); border-radius: 1.6mm; padding: 1.8mm 2.8mm 2.2mm; }
+.mnote h5 { font-size: 8.8pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.4mm; }
+.mnote p { font-size: calc(7.9pt * var(--ps)); }
+.mnote.r1 { --mc: #E8A99F; }
+.mnote.r2 { --mc: #F3CFA6; }
+.mnote.r3 { --mc: #E8D9A6; }
+.mnote.r4 { --mc: #BFE0C2; }
+.mnote.r5 { --mc: #6DB584; }
+
+/* ───────────── Page 7 ───────────── */
+.dates td { font-size: 8.6pt; }
+.dates td.d { font-weight: 700; color: var(--indigo-700); white-space: nowrap; }
+.dates td.w { color: var(--muted); white-space: nowrap; }
+
+.remedy {
+  display: grid;
+  grid-template-columns: 31mm 1fr;
+  column-gap: 3.5mm;
+  align-items: start;
+  padding: 2.2mm 0;
+  border-bottom: 0.2mm solid #EFE6CC;
+}
+.remedy:last-child { border-bottom: 0; padding-bottom: 0; }
+.remedy .who { display: flex; align-items: center; gap: 2mm; font-weight: 700; font-size: 9pt; color: var(--indigo-700); }
+.remedy .txt { font-size: calc(9pt * var(--ps)); }
+
+.disclaimer {
+  flex: none;
+  margin-top: auto;
+  background: var(--paper);
+  border: 0.3mm solid var(--gold);
+  border-radius: 2mm;
+  padding: 3mm 4mm;
+  font-size: calc(7.8pt * var(--ps));
+  color: #4C4766;
+}
+.disclaimer b { display: block; color: var(--indigo-700); font-size: 8.4pt; margin-bottom: 0.6mm; }
+.page-7 .page-foot { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="corner" viewBox="0 0 24 24">
+      <path d="M1.2 23 V1.2 H23" fill="none" stroke="#C9962E" stroke-width="1.5"/>
+      <path d="M5.2 17.5 V5.2 H17.5" fill="none" stroke="#C9962E" stroke-width="0.7"/>
+      <rect x="3.1" y="3.1" width="4.2" height="4.2" transform="rotate(45 5.2 5.2)" fill="#F08A24"/>
+      <circle cx="12" cy="1.2" r="0.9" fill="#C9962E"/>
+      <circle cx="1.2" cy="12" r="0.9" fill="#C9962E"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ═════════════════ PAGE 1 ═════════════════ -->
+<section class="page page-1">
+  {{> frame}}
+
+  <div class="blessing">
+    <div class="g"><span class="om-big">{{om}}</span>{{blessing.gurubhyo}}</div>
+    <p class="sloka">{{#each blessing.slokaLines}}<span>{{this}}</span>{{/each}}</p>
+  </div>
+
+  <header class="cover">
+    <svg class="orn" viewBox="0 0 200 200" aria-hidden="true">
+      <defs><polygon id="ray" points="100,4 107,40 93,40" fill="#F08A24"/></defs>
+      <circle cx="100" cy="100" r="96" fill="none" stroke="#C9962E" stroke-width="0.8" opacity="0.7"/>
+      <circle cx="100" cy="100" r="76" fill="none" stroke="#C9962E" stroke-width="0.8" opacity="0.55"/>
+      <g opacity="0.9">
+        <use href="#ray"/>
+        <use href="#ray" transform="rotate(30 100 100)"/>
+        <use href="#ray" transform="rotate(60 100 100)"/>
+        <use href="#ray" transform="rotate(90 100 100)"/>
+        <use href="#ray" transform="rotate(120 100 100)"/>
+        <use href="#ray" transform="rotate(150 100 100)"/>
+        <use href="#ray" transform="rotate(180 100 100)"/>
+        <use href="#ray" transform="rotate(210 100 100)"/>
+        <use href="#ray" transform="rotate(240 100 100)"/>
+        <use href="#ray" transform="rotate(270 100 100)"/>
+        <use href="#ray" transform="rotate(300 100 100)"/>
+        <use href="#ray" transform="rotate(330 100 100)"/>
+      </g>
+      <circle cx="100" cy="100" r="44" fill="#F08A24" opacity="0.92"/>
+      <circle cx="100" cy="100" r="34" fill="none" stroke="#FFE9B0" stroke-width="1.2"/>
+      <circle cx="100" cy="100" r="16" fill="#FFE9B0" opacity="0.9"/>
+    </svg>
+
+    <div class="cover-main">
+      <span class="banner">{{cover.banner}}</span>
+      <h1 class="cover-title">{{cover.title}}</h1>
+      <p class="cover-sub">{{cover.subtitle}}</p>
+      <p class="cover-for"><span>{{cover.preparedFor}}</span><strong>{{cover.name}}</strong></p>
+    </div>
+
+    <div class="cover-foot">
+      <div>
+        <div class="theme-label">{{cover.themeLabel}}</div>
+        <p class="theme">{{cover.theme}}</p>
+      </div>
+      <div class="raja">{{cover.rajaLine}}</div>
+    </div>
+  </header>
+
+  <div class="row-1">
+    <section class="card">
+      <h2>{{labels.birthProfile}}</h2>
+      <dl class="kv">
+        {{#each profile}}
+        <dt>{{label}}</dt><dd>{{value}}</dd>
+        {{/each}}
+      </dl>
+    </section>
+
+    <section class="card chart-card">
+      <h2>{{labels.birthChart}}</h2>
+      <div class="chart-box">{{{chart.svg}}}</div>
+      <p class="chart-cap">{{chart.caption}}</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>{{labels.luckyDays}}</h2>
+    <div class="lucky-items">
+      <div class="li"><div class="k">{{labels.luckyWeekdays}}</div><div class="v">{{#each lucky.weekdays}}<span class="pill">{{this}}</span>{{/each}}</div></div>
+      <div class="li"><div class="k">{{labels.luckyNumbers}}</div><div class="v">{{#each lucky.numbers}}<span class="pill">{{this}}</span>{{/each}}</div></div>
+      <div class="li"><div class="k">{{labels.luckyColors}}</div><div class="v">{{#each lucky.colors}}<span><i class="swatch" style="background:{{hex}}"></i>{{name}}</span>{{/each}}</div></div>
+      <div class="li"><div class="k">{{labels.gemstone}}</div><div class="v">{{lucky.gemstone}}</div></div>
+      <div class="li"><div class="k">{{labels.direction}}</div><div class="v">{{lucky.direction}}</div></div>
+    </div>
+  </section>
+
+  {{> foot n=1}}
+</section>
+
+<!-- ═════════════════ PAGE 2 ═════════════════ -->
+<section class="page page-2">
+  {{> frame}}
+  {{> head}}
+
+  <section class="card">
+    <h2>{{labels.birthPanchangam}}</h2>
+    <div class="tiles">
+      {{#each panchangam}}
+      <div class="tile"><div class="k">{{label}}</div><div class="v">{{value}}</div></div>
+      {{/each}}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{labels.planetaryPositions}}</h2>
+    <table class="pos">
+      <thead>
+        <tr>
+          <th style="width:13mm"></th>
+          <th>{{labels.thPlanet}}</th>
+          <th>{{labels.thSign}}</th>
+          <th>{{labels.thDegree}}</th>
+          <th>{{labels.thNakshatraPada}}</th>
+          <th class="num">{{labels.thHouse}}</th>
+          <th>{{labels.thStatus}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each positions}}
+        <tr>
+          <td><span class="chip" style="background:{{color}}">{{chip}}</span></td>
+          <td class="name">{{name}}</td>
+          <td>{{sign}}</td>
+          <td>{{degree}}</td>
+          <td>{{nakshatra}}</td>
+          <td class="num">{{house}}</td>
+          <td>{{status}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>{{glance.heading}}</h2>
+    <p class="rashi-line">{{glance.rashiLine}}</p>
+    <div class="bars">
+      {{#each glance.bars}}
+      <div class="bar {{tone}}">
+        <div class="bar-top"><span>{{label}}</span><b>{{value}}</b></div>
+        <div class="track"><i style="width:{{pct}}%"></i></div>
+      </div>
+      {{/each}}
+    </div>
+    {{#if glance.note}}<p class="note">{{glance.note}}</p>{{/if}}
+  </section>
+
+  {{> foot n=2}}
+</section>
+
+<!-- ═════════════════ PAGE 3 ═════════════════ -->
+<section class="page page-3">
+  {{> frame}}
+  {{> head}}
+
+  <section>
+    <h2 class="section-title">{{labels.transitOverview}}</h2>
+    <div class="transit-grid">
+      {{#each transits}}
+      <article class="card transit">
+        <h3><span class="chip" style="background:{{color}}">{{chip}}</span>{{name}}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>{{../labels.thPeriod}}</th>
+              <th>{{../labels.thSign}}</th>
+              <th class="num">{{../labels.fromLagna}}</th>
+              <th class="num">{{../labels.fromMoon}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each rows}}
+            <tr>
+              <td>{{period}}</td>
+              <td>{{sign}}</td>
+              <td class="num">{{houseLagna}}</td>
+              <td class="num">{{houseMoon}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+        <p class="effect">{{effect}}</p>
+      </article>
+      {{/each}}
+    </div>
+    <div class="nodes">{{nodesLine}}</div>
+    <p class="note">{{labels.transitNote}}</p>
+  </section>
+
+  <section class="card">
+    <h2>{{labels.monthStrip}}</h2>
+    <div class="strip">
+      <span></span>
+      {{#each strip.months}}<span class="mh">{{this}}</span>{{/each}}
+      {{#each strip.rows}}
+      <span class="rowname" style="color:{{accent}}">{{title}}</span>
+      {{#each cells}}<span class="cell" style="background:{{color}}">{{n}}</span>{{/each}}
+      {{/each}}
+    </div>
+    <div class="legend">
+      <span class="lt">{{labels.legendLow}}</span>
+      {{#each strip.legend}}<span class="cell" style="background:{{color}}">{{n}}</span>{{/each}}
+      <span class="lt">{{labels.legendHigh}}</span>
+    </div>
+  </section>
+
+  {{> foot n=3}}
+</section>
+
+<!-- ═════════════════ PAGE 4 ═════════════════ -->
+<section class="page page-4">
+  {{> frame}}
+  {{> head}}
+
+  {{#each outlookWork}}
+  <article class="card outlook" style="--accent:{{accent}}">
+    <div class="outlook-head">
+      <h2>{{title}}</h2>
+      <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
+    </div>
+    <p class="summary">{{summary}}</p>
+    <div class="points">{{#each points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
+    <div class="meta">
+      <div class="months"><span class="lbl">{{bestMonthsLabel}}</span>{{#each months}}<span class="month">{{this}}</span>{{/each}}</div>
+      <p class="caution"><b>{{cautionLabel}}</b>{{caution}}</p>
+    </div>
+  </article>
+  {{/each}}
+
+  {{> foot n=4}}
+</section>
+
+<!-- ═════════════════ PAGE 5 ═════════════════ -->
+<section class="page page-5">
+  {{> frame}}
+  {{> head}}
+
+  {{#each outlookLife}}
+  <article class="card outlook" style="--accent:{{accent}}">
+    <div class="outlook-head">
+      <h2>{{title}}</h2>
+      <div class="rating"><span class="txt">{{ratingText}}</span>{{#each dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
+    </div>
+    <p class="summary">{{summary}}</p>
+    <div class="points">{{#each points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
+    <div class="meta">
+      <div class="months"><span class="lbl">{{bestMonthsLabel}}</span>{{#each months}}<span class="month">{{this}}</span>{{/each}}</div>
+      <p class="caution"><b>{{cautionLabel}}</b>{{caution}}</p>
+    </div>
+  </article>
+  {{/each}}
+
+  {{> foot n=5}}
+</section>
+
+<!-- ═════════════════ PAGE 6 ═════════════════ -->
+<section class="page page-6">
+  {{> frame}}
+  {{> head}}
+
+  {{#if love}}
+  <article class="card outlook" style="--accent:{{love.accent}}">
+    <div class="outlook-head">
+      <div>
+        <h2>{{love.title}}</h2>
+        <div class="adults">{{labels.adultsNote}}</div>
+      </div>
+      <div class="rating"><span class="txt">{{love.ratingText}}</span>{{#each love.dots}}<i class="dot{{#if on}} on{{/if}}"></i>{{/each}}</div>
+    </div>
+    <p class="summary">{{love.summary}}</p>
+    <div class="points">{{#each love.points}}<div class="pt"><h4>{{title}}</h4><p>{{text}}</p></div>{{/each}}</div>
+    <div class="meta">
+      <div class="months"><span class="lbl">{{love.bestMonthsLabel}}</span>{{#each love.months}}<span class="month">{{this}}</span>{{/each}}</div>
+      <p class="caution"><b>{{love.cautionLabel}}</b>{{love.caution}}</p>
+    </div>
+  </article>
+  {{/if}}
+
+  <section class="card">
+    <h2>{{labels.monthNotes}}</h2>
+    <div class="notes-grid">
+      {{#each monthNotes}}
+      <div class="mnote r{{rating}}"><h5>{{month}}</h5><p>{{text}}</p></div>
+      {{/each}}
+    </div>
+  </section>
+
+  {{> foot n=6}}
+</section>
+
+<!-- ═════════════════ PAGE 7 ═════════════════ -->
+<section class="page page-7">
+  {{> frame}}
+  {{> head}}
+
+  <section class="card">
+    <h2>{{labels.auspiciousDates}}</h2>
+    <table class="dates">
+      <tbody>
+        {{#each auspicious}}
+        <tr><td class="d">{{date}}</td><td class="w">{{weekday}}</td><td>{{label}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>{{labels.remedies}}</h2>
+    {{#each remedies}}
+    <div class="remedy">
+      <div class="who"><span class="chip" style="background:{{color}}">{{chip}}</span>{{day}}</div>
+      <p class="txt">{{text}}</p>
+    </div>
+    {{/each}}
+  </section>
+
+  <div class="disclaimer"><b>{{labels.disclaimerTitle}}</b>{{labels.disclaimer}}</div>
+  {{> foot n=7}}
+</section>
+
+</body>
+</html>

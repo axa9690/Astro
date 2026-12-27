@@ -1,0 +1,188 @@
+/**
+ * Outer layer: intake form + PDF endpoint.
+ *
+ *   npm run serve            → http://127.0.0.1:3000
+ *   POST /api/report         → application/pdf   (JSON body: person details + language)
+ *   POST /api/report?format=json → the computed ReportData (debugging)
+ *
+ * No DB, auth or payments. Nothing from the request is stored or logged; contact details are validated and dropped.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { Browser } from 'playwright';
+import { generateReportPdf, launchBrowser } from '../generate-pdf';
+import { buildReport, validatePersonInput, type PersonInput } from '../engine/build-report';
+import { LANGS, validateReport, type Lang } from '../types/report';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const MAX_BODY = 16 * 1024;
+const MAX_PARALLEL_PDFS = 2;
+const RATE_LIMIT = { windowMs: 60_000, max: 10 };
+
+// ── tiny helpers ──
+class HttpError extends Error {
+  constructor(readonly status: number, readonly errors: string[]) {
+    super(errors.join('; '));
+  }
+}
+
+function send(res: ServerResponse, status: number, body: string | Buffer, headers: Record<string, string>): void {
+  res.writeHead(status, {
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'cache-control': 'no-store',
+    ...headers,
+  });
+  res.end(body);
+}
+const sendJson = (res: ServerResponse, status: number, value: unknown): void =>
+  send(res, status, JSON.stringify(value), { 'content-type': 'application/json; charset=utf-8' });
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, ['Request body too large']);
+    chunks.push(chunk as Buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new HttpError(400, ['Body must be valid JSON']);
+  }
+}
+
+// ── rate limit (per client address, in memory) ──
+const hits = new Map<string, number[]>();
+function limited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
+  recent.push(now);
+  hits.set(ip, recent);
+  return recent.length > RATE_LIMIT.max;
+}
+
+// ── shared browser + small queue ──
+let browserPromise: Promise<Browser> | null = null;
+async function getBrowser(): Promise<Browser> {
+  if (browserPromise) {
+    const b = await browserPromise;
+    if (b.isConnected()) return b;
+  }
+  browserPromise = launchBrowser();
+  return browserPromise;
+}
+let running = 0;
+const waiting: (() => void)[] = [];
+async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (running >= MAX_PARALLEL_PDFS) await new Promise<void>((r) => waiting.push(r));
+  running++;
+  try {
+    return await fn();
+  } finally {
+    running--;
+    waiting.shift()?.();
+  }
+}
+
+// ── request → PersonInput (explicit field copy: unknown fields are ignored) ──
+function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
+  if (typeof raw !== 'object' || raw === null) throw new HttpError(400, ['Body must be a JSON object']);
+  const o = raw as Record<string, unknown>;
+  const str = (k: string): string => (typeof o[k] === 'string' ? (o[k] as string) : '');
+  const num = (k: string): number => (typeof o[k] === 'number' ? (o[k] as number) : NaN);
+  const language = str('language') || 'en';
+  if (!(LANGS as readonly string[]).includes(language)) throw new HttpError(400, ['language: en, te, hi or ta']);
+  const chartStyle = str('chartStyle') === 'north' ? 'north' : 'south';
+  const person: PersonInput = {
+    name: str('name'),
+    gender: str('gender') as PersonInput['gender'],
+    birthDate: str('birthDate'),
+    birthTime: str('birthTime'),
+    placeName: str('placeName'),
+    latitude: num('latitude'),
+    longitude: num('longitude'),
+    timeZone: str('timeZone'),
+    chartStyle,
+  };
+  const problems: string[] = [];
+  try {
+    validatePersonInput(person);
+  } catch (e) {
+    problems.push(...(e instanceof Error ? e.message.split('\n').slice(1).map((l) => l.replace(/^- /, '')) : []));
+  }
+  const contact = (typeof o['contact'] === 'object' && o['contact'] !== null ? o['contact'] : {}) as Record<string, unknown>;
+  if (typeof contact['email'] === 'string' && contact['email'] && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(contact['email'])) {
+    problems.push('email: not a valid address');
+  }
+  if (typeof contact['phone'] === 'string' && contact['phone'] && !/^[+\d][\d\s().-]{5,19}$/.test(contact['phone'])) {
+    problems.push('phone: not a valid number');
+  }
+  if (problems.length) throw new HttpError(400, problems);
+  return { person, lang: language as Lang };
+}
+
+async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  const { person, lang } = parseInput(await readJson(req));
+  const data = buildReport(person); // contact is not copied into the report
+  validateReport(data);
+  if (url.searchParams.get('format') === 'json') return sendJson(res, 200, data);
+
+  const result = await withSlot(async () => generateReportPdf(await getBrowser(), data, lang));
+  if (result.warnings.length) console.warn('render warnings:', result.warnings.length); // no personal data in logs
+  send(res, 200, result.pdf, {
+    'content-type': 'application/pdf',
+    'content-disposition': `inline; filename="panchangam-2027-${lang}.pdf"`,
+  });
+}
+
+export function createApp(): ReturnType<typeof createServer> {
+  let formHtml: Promise<string> | null = null;
+  let places: Promise<string> | null = null;
+  return createServer((req, res) => {
+    void (async () => {
+      try {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        if (req.method === 'GET' && url.pathname === '/') {
+          formHtml ??= readFile(path.join(HERE, 'form.html'), 'utf8');
+          return send(res, 200, await formHtml, {
+            'content-type': 'text/html; charset=utf-8',
+            'content-security-policy':
+              "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'",
+          });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/places') {
+          places ??= readFile(path.join(HERE, '../data/places.json'), 'utf8');
+          return send(res, 200, await places, { 'content-type': 'application/json; charset=utf-8' });
+        }
+        if (req.method === 'GET' && url.pathname === '/health') return sendJson(res, 200, { ok: true });
+        if (req.method === 'POST' && url.pathname === '/api/report') {
+          if (limited(req.socket.remoteAddress ?? 'unknown')) throw new HttpError(429, ['Too many requests, try again in a minute']);
+          return await handleReport(req, res, url);
+        }
+        throw new HttpError(404, ['Not found']);
+      } catch (err) {
+        if (err instanceof HttpError) return sendJson(res, err.status, { errors: err.errors });
+        console.error('unhandled error:', err instanceof Error ? err.message : 'unknown');
+        return sendJson(res, 500, { errors: ['Could not create the report. Please try again.'] });
+      }
+    })();
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env['PORT'] ?? 3000);
+  const host = process.env['HOST'] ?? '127.0.0.1';
+  const server = createApp();
+  server.listen(port, host, () => console.log(`Panchangam report server: http://${host}:${port}`));
+  const stop = (): void => {
+    server.close();
+    void browserPromise?.then((b) => b.close()).finally(() => process.exit(0));
+    if (!browserPromise) process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}

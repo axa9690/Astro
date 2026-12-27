@@ -1,0 +1,296 @@
+/**
+ * Data contract for the 2027 Vedic / Telugu Panchangam report.
+ *
+ * Design rules:
+ *  - Language-neutral facts (longitudes, dates, keys) are stored once.
+ *    Signs, nakshatras, padas, houses and dignities are DERIVED in `astro.ts`,
+ *    so the data can never contradict itself.
+ *  - Free prose is a `LocalizedText` and must contain every supported language.
+ *  - Dates are ISO `YYYY-MM-DD`, times are `HH:mm` local to the birth place.
+ */
+
+export const LANGS = ['en', 'te', 'hi', 'ta'] as const;
+export type Lang = (typeof LANGS)[number];
+
+/** One string per supported language. Validated at load time. */
+export type LocalizedText = Record<Lang, string>;
+
+/** ISO calendar date, e.g. "2027-06-03". */
+export type IsoDate = string;
+
+export const PLANET_KEYS = [
+  'sun',
+  'moon',
+  'mars',
+  'mercury',
+  'jupiter',
+  'venus',
+  'saturn',
+  'rahu',
+  'ketu',
+] as const;
+export type PlanetKey = (typeof PLANET_KEYS)[number];
+
+/** The 12 sidereal (nirayana) signs, in zodiacal order starting at 0° Mesha. */
+export const SIGN_KEYS = [
+  'mesha',
+  'vrishabha',
+  'mithuna',
+  'karka',
+  'simha',
+  'kanya',
+  'tula',
+  'vrischika',
+  'dhanu',
+  'makara',
+  'kumbha',
+  'meena',
+] as const;
+export type SignKey = (typeof SIGN_KEYS)[number];
+
+export type Gender = 'male' | 'female' | 'other';
+export type ChartStyle = 'south' | 'north';
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Sunday
+
+// ───────────────────────── Person & birth ─────────────────────────
+
+export interface BirthDetails {
+  date: IsoDate;
+  /** Local civil time at the birth place, 24h "HH:mm". */
+  time: string;
+  /** Human label such as "IST (UTC+05:30)". */
+  timezoneLabel: string;
+  place: LocalizedText;
+  latitude: number;
+  longitude: number;
+}
+
+export interface Person {
+  name: LocalizedText;
+  gender: Gender;
+  birth: BirthDetails;
+}
+
+// ───────────────────────── Natal chart ─────────────────────────
+
+export interface PlanetPosition {
+  planet: PlanetKey;
+  /** Sidereal ecliptic longitude, 0 ≤ x < 360. */
+  longitude: number;
+  retrograde: boolean;
+}
+
+export interface NatalChart {
+  /** Sidereal longitude of the ascendant (lagna). */
+  lagnaLongitude: number;
+  /** Exactly the nine grahas, each once. */
+  planets: PlanetPosition[];
+}
+
+/** The five limbs of the Panchangam at birth, plus year/month/paksha. */
+export interface BirthPanchangam {
+  samvatsara: LocalizedText;
+  masa: LocalizedText;
+  paksha: LocalizedText;
+  tithi: LocalizedText;
+  vara: LocalizedText;
+  yoga: LocalizedText;
+  karana: LocalizedText;
+}
+
+export interface DashaPeriod {
+  planet: PlanetKey;
+  from: IsoDate;
+  to: IsoDate;
+}
+
+/** Vimshottari dasha running during the report year. */
+export interface DashaInfo {
+  mahadasha: PlanetKey;
+  mahadashaEnds: IsoDate;
+  /** Antardashas that overlap the report year, in order. */
+  antardashas: DashaPeriod[];
+}
+
+// ───────────────────────── The report year ─────────────────────────
+
+export interface YearInfo {
+  year: 2027;
+  /** Telugu samvatsara that starts on Ugadi, e.g. "Plavanga". */
+  samvatsara: LocalizedText;
+  ugadi: IsoDate;
+  /** Raja (king) of the year per the Panchangam. */
+  raja: PlanetKey;
+  /** One-sentence theme for the native's year. */
+  theme: LocalizedText;
+  rashiPhala: RashiPhala;
+}
+
+/** The four numbers the Ugadi Panchangam prints for each Moon sign. */
+export interface RashiPhala {
+  /** Aayam: income. */
+  aayam: number;
+  /** Vyayam: expenditure. */
+  vyayam: number;
+  /** Raja Pujyam: honour from those in authority. */
+  rajapujyam: number;
+  /** Avamanam: disrespect or setbacks. */
+  avamanam: number;
+  /** True while the values are samples; the PDF then says so. Set false once taken from the Ugadi Panchangam. */
+  isPlaceholder: boolean;
+}
+
+export interface TransitSegment {
+  from: IsoDate;
+  to: IsoDate;
+  sign: SignKey;
+}
+
+export interface SlowPlanetTransit {
+  planet: 'saturn' | 'jupiter';
+  segments: TransitSegment[];
+  effect: LocalizedText;
+}
+
+export interface NodeTransit {
+  rahuSign: SignKey;
+  ketuSign: SignKey;
+  /** The nodes hold these signs from the start of the year until this date. */
+  until: IsoDate;
+}
+
+export interface Transits2027 {
+  saturn: SlowPlanetTransit;
+  jupiter: SlowPlanetTransit;
+  nodes: NodeTransit;
+}
+
+// ───────────────────────── Predictions ─────────────────────────
+
+/** `love` (romance and intimacy) is only rendered for adults, see `isAdult` in astro.ts. */
+export type OutlookCategory = 'career' | 'finances' | 'health' | 'relationships' | 'love';
+
+export type Rating = 1 | 2 | 3 | 4 | 5;
+
+/** A short titled paragraph inside a category box. */
+export interface PredictionPoint {
+  title: LocalizedText;
+  text: LocalizedText;
+}
+
+export interface Prediction {
+  /** 1 (challenging) … 5 (excellent) for the whole year. */
+  rating: Rating;
+  summary: LocalizedText;
+  /** Two or three titled paragraphs that expand the summary. */
+  points: PredictionPoint[];
+  caution: LocalizedText;
+  /** Exactly 12 ratings, January first. Drives the month strip; months rated 4+ are the "best months". */
+  monthly: Rating[];
+}
+
+export interface Remedy {
+  planet: PlanetKey;
+  weekday: Weekday;
+  text: LocalizedText;
+}
+
+export interface LuckyColor {
+  name: LocalizedText;
+  /** CSS hex colour used for the swatch, e.g. "#B5301F". */
+  hex: string;
+}
+
+export interface LuckyProfile {
+  weekdays: Weekday[];
+  numbers: number[];
+  colors: LuckyColor[];
+  gemstone: LocalizedText;
+  direction: LocalizedText;
+}
+
+export interface AuspiciousDate {
+  date: IsoDate;
+  label: LocalizedText;
+}
+
+// ───────────────────────── Root ─────────────────────────
+
+export interface ReportMeta {
+  schemaVersion: 1;
+  /** True for demo data; the PDF footer says so. */
+  isSample: boolean;
+  chartStyle: ChartStyle;
+  ayanamsa: { system: 'lahiri'; degrees: number };
+}
+
+export interface ReportData {
+  meta: ReportMeta;
+  person: Person;
+  year: YearInfo;
+  chart: NatalChart;
+  birthPanchangam: BirthPanchangam;
+  dasha: DashaInfo;
+  transits: Transits2027;
+  predictions: Record<OutlookCategory, Prediction>;
+  /** Exactly 12 short notes, January first. */
+  monthThemes: LocalizedText[];
+  remedies: Remedy[];
+  lucky: LuckyProfile;
+  auspiciousDates: AuspiciousDate[];
+}
+
+// ───────────────────────── Validation ─────────────────────────
+
+/**
+ * Fails loudly on missing translations and malformed charts, so a bad payload
+ * never produces a silently broken PDF.
+ */
+export function validateReport(data: ReportData): void {
+  const problems: string[] = [];
+
+  const walk = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => walk(v, `${path}[${i}]`));
+      return;
+    }
+    if (value === null || typeof value !== 'object') return;
+    const obj = value as Record<string, unknown>;
+    // Heuristic: any object with an "en" string is a LocalizedText.
+    if (typeof obj['en'] === 'string') {
+      for (const lang of LANGS) {
+        const s = obj[lang];
+        if (typeof s !== 'string' || s.trim() === '') {
+          problems.push(`${path}.${lang} is missing or empty`);
+        }
+      }
+      return;
+    }
+    for (const [k, v] of Object.entries(obj)) walk(v, path ? `${path}.${k}` : k);
+  };
+  walk(data, '');
+
+  const keys = data.chart.planets.map((p) => p.planet).sort();
+  const expected = [...PLANET_KEYS].sort();
+  if (keys.join() !== expected.join()) {
+    problems.push(`chart.planets must contain each of ${PLANET_KEYS.join(', ')} exactly once`);
+  }
+  const lons = [data.chart.lagnaLongitude, ...data.chart.planets.map((p) => p.longitude)];
+  if (lons.some((l) => !(l >= 0 && l < 360))) problems.push('all longitudes must satisfy 0 <= x < 360');
+
+  for (const [cat, p] of Object.entries(data.predictions)) {
+    if (p.monthly.length !== 12 || p.monthly.some((r) => !Number.isInteger(r) || r < 1 || r > 5)) {
+      problems.push(`predictions.${cat}.monthly must be 12 integers between 1 and 5`);
+    }
+    if (p.points.length === 0) problems.push(`predictions.${cat}.points must not be empty`);
+  }
+  if (data.monthThemes.length !== 12) problems.push('monthThemes must have exactly 12 entries');
+  const rp = data.year.rashiPhala;
+  for (const [k, v] of Object.entries({ aayam: rp.aayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
+    if (!Number.isFinite(v) || v < 0 || v > 14) problems.push(`year.rashiPhala.${k} must be a number from 0 to 14`);
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Invalid report data:\n - ${problems.join('\n - ')}`);
+  }
+}

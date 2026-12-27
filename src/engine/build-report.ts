@@ -1,0 +1,336 @@
+/**
+ * Person details → complete `ReportData` for 2027.
+ * Chart, panchangam, dasha and transits are computed; prediction text is rule-based.
+ */
+import { dignityOf, houseFrom, signKeyAt, signLord } from '../astro';
+import { formatDate, monthLongName, PLANET_NAMES, SIGN_NAMES, weekdayName } from '../i18n';
+import {
+  LANGS,
+  PLANET_KEYS,
+  SIGN_KEYS,
+  type AuspiciousDate,
+  type ChartStyle,
+  type Gender,
+  type Lang,
+  type LocalizedText,
+  type OutlookCategory,
+  type PlanetKey,
+  type Prediction,
+  type RashiPhala,
+  type ReportData,
+  type SlowPlanetTransit,
+  type TransitSegment,
+  type Weekday,
+} from '../types/report';
+import rashiPhalaTable from '../data/rashi-phala-2027.json' with { type: 'json' };
+import {
+  AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, MONTH_NOTE, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
+  SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3, type Row,
+} from './content';
+import { dashaForYear } from './dasha';
+import {
+  lagnaLongitude, lahiriAyanamsa, positionOf, signIngresses, timezoneLabel, tzOffsetMs, zonedToUtc,
+} from './ephemeris';
+import { DIRECTION, FESTIVALS, GEMSTONE, LUCKY_COLOR, LUCKY_NUMBER, REMEDY, REMEDY_WEEKDAY, SANKRANTI_LABEL } from './lore';
+import { birthPanchangam, masaIndexAt, sunriseNear, tithiNumber, vedicWeekday } from './panchang';
+import { monthlyRatings, yearRating, type DashaAt } from './predict';
+
+export const REPORT_YEAR = 2027 as const;
+
+/** What the outer layer collects. `contact` is accepted for later delivery features and is never put in the report. */
+export interface PersonInput {
+  name: string;
+  gender: Gender;
+  /** "YYYY-MM-DD". */
+  birthDate: string;
+  /** Local civil time "HH:mm" at the birth place. */
+  birthTime: string;
+  placeName: string;
+  latitude: number;
+  longitude: number;
+  /** IANA zone, e.g. "Asia/Kolkata". */
+  timeZone: string;
+  chartStyle?: ChartStyle;
+  contact?: { email?: string; phone?: string };
+}
+
+/** Throws an Error listing every problem, so the form can show them all at once. */
+export function validatePersonInput(input: PersonInput): void {
+  const p: string[] = [];
+  if (!input.name || input.name.trim().length < 1 || input.name.length > 40) p.push('name: 1–40 characters required');
+  if (!['male', 'female', 'other'].includes(input.gender)) p.push('gender: male, female or other');
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.birthDate);
+  if (!d) p.push('birthDate: use YYYY-MM-DD');
+  else {
+    const dt = new Date(Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!));
+    if (dt.getUTCMonth() !== +d[2]! - 1) p.push('birthDate: not a real date');
+    if (+d[1]! < 1900 || dt.getTime() > Date.now()) p.push('birthDate: must be between 1900 and today');
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.birthTime)) p.push('birthTime: use 24h HH:mm');
+  if (!input.placeName || input.placeName.trim().length < 1 || input.placeName.length > 36) p.push('placeName: 1–36 characters required');
+  if (!(input.latitude >= -66 && input.latitude <= 66)) p.push('latitude: between -66 and 66');
+  if (!(input.longitude >= -180 && input.longitude <= 180)) p.push('longitude: between -180 and 180');
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: input.timeZone });
+  } catch {
+    p.push('timeZone: not a valid IANA time zone');
+  }
+  if (p.length) throw new Error(`Invalid input:\n- ${p.join('\n- ')}`);
+}
+
+const all = (f: (lang: Lang) => string): LocalizedText => ({ en: f('en'), te: f('te'), hi: f('hi'), ta: f('ta') });
+const fillText = (tpl: string, vars: Record<string, string>): string =>
+  tpl.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`);
+const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
+
+const OBLIQUE_HI = ['', 'पहले', 'दूसरे', 'तीसरे', 'चौथे', 'पाँचवें', 'छठे', 'सातवें', 'आठवें', 'नौवें', 'दसवें', 'ग्यारहवें', 'बारहवें'];
+const ordEn = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
+/** House label ready to sit inside the sentence templates (locative form where the language needs one). */
+export const houseText = (n: number, lang: Lang): string =>
+  lang === 'en' ? `the ${ordEn(n)} house` : lang === 'te' ? `${n}వ భావం` : lang === 'hi' ? `${OBLIQUE_HI[n]} भाव` : `${n}-ஆம் பாவத்தில்`;
+
+const signName = (idx: number, lang: Lang): string => SIGN_NAMES[signKeyAt(idx)][lang];
+
+/** Local calendar date (as a UTC-midnight Date) of an instant in `timeZone`. */
+function localDay(at: Date, timeZone: string): Date {
+  const l = new Date(at.getTime() + tzOffsetMs(at, timeZone));
+  return new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate()));
+}
+
+const YEAR_START = new Date(Date.UTC(REPORT_YEAR, 0, 1, 12));
+const YEAR_END = new Date(Date.UTC(REPORT_YEAR, 11, 31, 12));
+
+function slowTransit(planet: 'jupiter' | 'saturn', timeZone: string, moonSign: number): {
+  segments: TransitSegment[];
+  dominantSign: number;
+  cls: Class3;
+} {
+  const ing = signIngresses(planet, new Date(Date.UTC(REPORT_YEAR, 0, 1)), new Date(Date.UTC(REPORT_YEAR, 11, 31, 23)));
+  const first = Math.floor(positionOf(planet, new Date(Date.UTC(REPORT_YEAR, 0, 1, 12))).longitude / 30);
+  const bounds: { from: Date; sign: number }[] = [{ from: new Date(Date.UTC(REPORT_YEAR, 0, 1)), sign: first }];
+  for (const i of ing) bounds.push({ from: localDay(i.at, timeZone), sign: i.toSign });
+  const lastDay = new Date(Date.UTC(REPORT_YEAR, 11, 31));
+  const segments: TransitSegment[] = bounds.map((b, i) => {
+    const next = bounds[i + 1];
+    const to = next ? new Date(next.from.getTime() - 86400000) : lastDay;
+    return { from: isoDay(b.from), to: isoDay(to), sign: signKeyAt(b.sign) };
+  });
+  // Sign held longest during the year.
+  const days = new Map<number, number>();
+  segments.forEach((s, i) => {
+    const b = bounds[i]!;
+    const span = (Date.parse(s.to) - Date.parse(s.from)) / 86400000 + 1;
+    days.set(b.sign, (days.get(b.sign) ?? 0) + span);
+  });
+  const dominantSign = [...days.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  const table = planet === 'jupiter' ? JUPITER_CLASS : SATURN_CLASS;
+  return { segments, dominantSign, cls: table[houseFrom(dominantSign, moonSign)] ?? 'mixed' };
+}
+
+function slowEffect(planet: 'jupiter' | 'saturn', segs: TransitSegment[], cls: Class3, moonSign: number): SlowPlanetTransit['effect'] {
+  return all((lang) => {
+    const parts = segs.map((s) => {
+      const si = SIGN_KEYS.indexOf(s.sign);
+      const range = `${formatDate(new Date(`${s.from}T00:00:00Z`), lang)}–${formatDate(new Date(`${s.to}T00:00:00Z`), lang)}`;
+      return `${signName(si, lang)} (${range}; ${houseText(houseFrom(si, moonSign), lang)})`;
+    });
+    return fillText(EFFECT[planet][cls][['en', 'te', 'hi', 'ta'].indexOf(lang)] as string, { segments: parts.join(', ') });
+  });
+}
+
+function festivalDates(timeZoneRef = 'Asia/Kolkata'): AuspiciousDate[] {
+  const REF = { lat: 17.385, lon: 78.4867 }; // Hyderabad: one reference place for festival dates
+  const hourOf = { day: 12, evening: 19, night: 23 } as const;
+  const out: AuspiciousDate[] = [];
+  const found = new Set<string>();
+  for (let day = 0; day < 365; day++) {
+    const base = new Date(Date.UTC(REPORT_YEAR, 0, 1 + day));
+    const iso = isoDay(base);
+    for (const f of FESTIVALS) {
+      if (found.has(f.key)) continue;
+      const at =
+        f.at === 'sunrise'
+          ? sunriseNear(zonedToUtc(iso, '12:00', timeZoneRef), REF.lat, REF.lon)
+          : zonedToUtc(iso, `${hourOf[f.at]}:${f.at === 'night' ? '30' : '00'}`, timeZoneRef);
+      if (!at) continue;
+      if (tithiNumber(at) === f.tithi && masaIndexAt(at) === f.masa) {
+        found.add(f.key);
+        out.push({ date: iso, label: lt(f.label) });
+      }
+    }
+  }
+  const sank = signIngresses('sun', new Date(Date.UTC(REPORT_YEAR, 0, 1)), new Date(Date.UTC(REPORT_YEAR, 2, 1))).find(
+    (i) => i.toSign === 9,
+  );
+  if (sank) out.push({ date: isoDay(localDay(sank.at, timeZoneRef)), label: lt(SANKRANTI_LABEL) });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function buildReport(input: PersonInput): ReportData {
+  validatePersonInput(input);
+  const birth = zonedToUtc(input.birthDate, input.birthTime, input.timeZone);
+  const offset = tzOffsetMs(birth, input.timeZone);
+
+  // ── Natal chart ──
+  const planets = PLANET_KEYS.map((p) => positionOf(p, birth));
+  const lagna = lagnaLongitude(birth, input.latitude, input.longitude);
+  const moonLon = planets.find((p) => p.planet === 'moon')!.longitude;
+  const lagnaSign = Math.floor(lagna / 30);
+  const moonSign = Math.floor(moonLon / 30);
+  const natal = { lagnaSign, moonSign };
+
+  // ── Panchangam & dasha ──
+  const weekday = vedicWeekday(birth, input.latitude, input.longitude, offset);
+  const names = (wd: number): LocalizedText => all((l) => weekdayName(wd, l));
+  const panch = birthPanchangam(birth, names, weekday);
+  const dasha = dashaForYear(moonLon, birth, YEAR_START, YEAR_END);
+  const dashaAt: DashaAt = (date) => {
+    const ad = dasha.antardashas.find((a) => date >= new Date(`${a.from}T00:00:00Z`) && date < new Date(`${a.to}T00:00:00Z`));
+    return { maha: dasha.mahadasha, antar: (ad ?? dasha.antardashas[0]!).planet };
+  };
+
+  // ── Transits ──
+  const sat = slowTransit('saturn', input.timeZone, moonSign);
+  const jup = slowTransit('jupiter', input.timeZone, moonSign);
+  const rahuNow = Math.floor(positionOf('rahu', YEAR_START).longitude / 30);
+  const nodeChange = signIngresses('rahu', YEAR_START, new Date(Date.UTC(2030, 0, 1)))[0];
+  const nodes = {
+    rahuSign: signKeyAt(rahuNow),
+    ketuSign: signKeyAt(rahuNow + 6),
+    until: nodeChange ? isoDay(localDay(nodeChange.at, input.timeZone)) : '2030-01-01',
+  };
+
+  // ── Predictions ──
+  // Love is always generated; the view hides it for people under 21.
+  const cats: OutlookCategory[] = ['career', 'finances', 'health', 'relationships', 'love'];
+  const primary: Record<OutlookCategory, 'jupiter' | 'saturn'> = {
+    career: 'saturn', health: 'saturn', finances: 'jupiter', relationships: 'jupiter', love: 'jupiter',
+  };
+  const predictions = {} as Record<OutlookCategory, Prediction>;
+  for (const cat of cats) {
+    const monthly = monthlyRatings(cat, REPORT_YEAR, natal, dashaAt);
+    const rating = yearRating(monthly);
+    const tier = tierOf(rating);
+    const src = primary[cat] === 'saturn' ? sat : jup;
+    const planet: PlanetKey = primary[cat];
+    const best = monthly.flatMap((r, i) => (r >= 4 ? [i + 1] : []));
+    const worst = monthly.flatMap((r, i) => (r <= 2 ? [i + 1] : []));
+    const monthList = (ms: number[], l: Lang): string => ms.map((m) => monthLongName(m, l)).join(', ');
+    const idx = (l: Lang): number => LANGS.indexOf(l);
+    const lowest = monthly.indexOf(Math.min(...monthly) as 1) + 1;
+
+    predictions[cat] = {
+      rating,
+      summary: all((l) => SUMMARY[cat][tier][idx(l)] as string),
+      points: [
+        {
+          title: all((l) => POINT_TITLES.planet[idx(l)] as string),
+          text: all((l) =>
+            fillText(PLANET_SENTENCE[src.cls][idx(l)] as string, {
+              planet: PLANET_NAMES[planet][l],
+              sign: signName(src.dominantSign, l),
+              house: houseText(houseFrom(src.dominantSign, moonSign), l),
+              area: AREA[cat][idx(l)] as string,
+            }),
+          ),
+        },
+        {
+          title: all((l) => POINT_TITLES.timing[idx(l)] as string),
+          text: all((l) =>
+            (best.length ? fillText(TIMING.best[idx(l)] as string, { list: monthList(best, l) }) : (TIMING.none[idx(l)] as string)) +
+            (worst.length ? fillText(TIMING.slow[idx(l)] as string, { list: monthList(worst, l) }) : ''),
+          ),
+        },
+      ],
+      caution: all((l) => {
+        const base = CAUTION[cat][idx(l)] as string;
+        return worst.length || rating <= 2
+          ? `${base} ${fillText(TIMING.careIn[idx(l)] as string, { month: monthLongName(lowest, l) })}`
+          : base;
+      }),
+      monthly,
+    };
+  }
+
+  const overall = yearRating(cats.flatMap((c) => predictions[c].monthly));
+
+  const monthThemes: LocalizedText[] = Array.from({ length: 12 }, (_, m) => {
+    const avg = Math.min(5, Math.max(1, Math.round(cats.reduce((s, c) => s + predictions[c].monthly[m]!, 0) / cats.length))) as 1 | 2 | 3 | 4 | 5;
+    return all((l) => MONTH_NOTE[avg][LANGS.indexOf(l)] as string);
+  });
+
+  // ── Remedies ──
+  const natalSignOf = (p: PlanetKey): number => Math.floor(planets.find((x) => x.planet === p)!.longitude / 30);
+  const lagnaLord = signLord(lagnaSign);
+  const moonLord = signLord(moonSign);
+  const ordered: PlanetKey[] = [dasha.mahadasha, dashaAt(YEAR_START).antar];
+  if (sat.cls !== 'support') ordered.push('saturn');
+  for (const p of PLANET_KEYS) if (dignityOf(p, natalSignOf(p)) === 'debilitated') ordered.push(p);
+  ordered.push(lagnaLord, 'jupiter');
+  const remedyPlanets = [...new Set(ordered)].slice(0, 4);
+  const remedies = remedyPlanets.map((planet) => ({ planet, weekday: REMEDY_WEEKDAY[planet], text: lt(REMEDY[planet]) }));
+
+  // ── Lucky profile ──
+  const luckyPlanets = [...new Set<PlanetKey>([lagnaLord, moonLord, 'jupiter', 'venus', 'mercury'])].slice(0, 3);
+  const lucky = {
+    weekdays: [...new Set<Weekday>(luckyPlanets.map((p) => REMEDY_WEEKDAY[p]))].sort(),
+    numbers: [...new Set(luckyPlanets.map((p) => LUCKY_NUMBER[p]))].sort((a, b) => a - b),
+    colors: luckyPlanets.map((p) => ({ name: lt(LUCKY_COLOR[p].name), hex: LUCKY_COLOR[p].hex })),
+    gemstone: lt(GEMSTONE[lagnaLord]),
+    direction: lt(DIRECTION[lagnaLord]),
+  };
+
+  // ── Year info ──
+  const festivals = festivalDates();
+  const ugadi = festivals.find((d) => d.label.en.startsWith('Ugadi'));
+  const ugadiDate = ugadi?.date ?? `${REPORT_YEAR}-04-07`;
+  const rajaPlanets: PlanetKey[] = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
+  const raja = rajaPlanets[new Date(`${ugadiDate}T12:00:00Z`).getUTCDay()] ?? 'sun';
+  const table = rashiPhalaTable as unknown as Record<string, Omit<RashiPhala, 'isPlaceholder'> | null>;
+  const real = table[SIGN_KEYS[moonSign]!];
+  const rashiPhala: RashiPhala = real
+    ? { ...real, isPlaceholder: false }
+    : { aayam: 8, vyayam: 11, rajapujyam: 4, avamanam: 3, isPlaceholder: true };
+
+  return {
+    meta: {
+      schemaVersion: 1,
+      isSample: false,
+      chartStyle: input.chartStyle ?? 'south',
+      ayanamsa: { system: 'lahiri', degrees: Math.round(lahiriAyanamsa(birth) * 1000) / 1000 },
+    },
+    person: {
+      name: all(() => input.name.trim()),
+      gender: input.gender,
+      birth: {
+        date: input.birthDate,
+        time: input.birthTime,
+        timezoneLabel: timezoneLabel(birth, input.timeZone),
+        place: all(() => input.placeName.trim()),
+        latitude: input.latitude,
+        longitude: input.longitude,
+      },
+    },
+    year: {
+      year: REPORT_YEAR,
+      samvatsara: birthPanchangam(new Date(`${ugadiDate}T06:00:00Z`), names, 0).samvatsara,
+      ugadi: ugadiDate,
+      raja,
+      theme: all((l) => YEAR_THEME[tierOf(overall)][LANGS.indexOf(l)] as string),
+      rashiPhala,
+    },
+    chart: { lagnaLongitude: lagna, planets },
+    birthPanchangam: panch,
+    dasha,
+    transits: {
+      saturn: { planet: 'saturn', segments: sat.segments, effect: slowEffect('saturn', sat.segments, sat.cls, moonSign) },
+      jupiter: { planet: 'jupiter', segments: jup.segments, effect: slowEffect('jupiter', jup.segments, jup.cls, moonSign) },
+      nodes,
+    },
+    predictions,
+    monthThemes,
+    remedies,
+    lucky,
+    auspiciousDates: festivals,
+  };
+}

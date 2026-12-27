@@ -1,0 +1,314 @@
+[
+ {
+  "name": "Hyderabad, Telangana",
+  "latitude": 17.385,
+  "longitude": 78.4867,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Secunderabad, Telangana",
+  "latitude": 17.4399,
+  "longitude": 78.4983,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Warangal, Telangana",
+  "latitude": 17.9689,
+  "longitude": 79.5941,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Karimnagar, Telangana",
+  "latitude": 18.4386,
+  "longitude": 79.1288,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Nizamabad, Telangana",
+  "latitude": 18.6725,
+  "longitude": 78.0941,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Khammam, Telangana",
+  "latitude": 17.2473,
+  "longitude": 80.1514,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Vijayawada, Andhra Pradesh",
+  "latitude": 16.5062,
+  "longitude": 80.648,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Visakhapatnam, Andhra Pradesh",
+  "latitude": 17.6868,
+  "longitude": 83.2185,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Guntur, Andhra Pradesh",
+  "latitude": 16.3067,
+  "longitude": 80.4365,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Tirupati, Andhra Pradesh",
+  "latitude": 13.6288,
+  "longitude": 79.4192,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Rajahmundry, Andhra Pradesh",
+  "latitude": 17.0005,
+  "longitude": 81.804,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Nellore, Andhra Pradesh",
+  "latitude": 14.4426,
+  "longitude": 79.9865,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Kurnool, Andhra Pradesh",
+  "latitude": 15.8281,
+  "longitude": 78.0373,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Kakinada, Andhra Pradesh",
+  "latitude": 16.9891,
+  "longitude": 82.2475,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Anantapur, Andhra Pradesh",
+  "latitude": 14.6819,
+  "longitude": 77.6006,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Bengaluru, Karnataka",
+  "latitude": 12.9716,
+  "longitude": 77.5946,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Mysuru, Karnataka",
+  "latitude": 12.2958,
+  "longitude": 76.6394,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Mangaluru, Karnataka",
+  "latitude": 12.9141,
+  "longitude": 74.856,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Chennai, Tamil Nadu",
+  "latitude": 13.0827,
+  "longitude": 80.2707,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Coimbatore, Tamil Nadu",
+  "latitude": 11.0168,
+  "longitude": 76.9558,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Madurai, Tamil Nadu",
+  "latitude": 9.9252,
+  "longitude": 78.1198,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Tiruchirappalli, Tamil Nadu",
+  "latitude": 10.7905,
+  "longitude": 78.7047,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Kochi, Kerala",
+  "latitude": 9.9312,
+  "longitude": 76.2673,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Thiruvananthapuram, Kerala",
+  "latitude": 8.5241,
+  "longitude": 76.9366,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Mumbai, Maharashtra",
+  "latitude": 19.076,
+  "longitude": 72.8777,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Pune, Maharashtra",
+  "latitude": 18.5204,
+  "longitude": 73.8567,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Nagpur, Maharashtra",
+  "latitude": 21.1458,
+  "longitude": 79.0882,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "New Delhi, Delhi",
+  "latitude": 28.6139,
+  "longitude": 77.209,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Jaipur, Rajasthan",
+  "latitude": 26.9124,
+  "longitude": 75.7873,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Lucknow, Uttar Pradesh",
+  "latitude": 26.8467,
+  "longitude": 80.9462,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Varanasi, Uttar Pradesh",
+  "latitude": 25.3176,
+  "longitude": 82.9739,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Ahmedabad, Gujarat",
+  "latitude": 23.0225,
+  "longitude": 72.5714,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Surat, Gujarat",
+  "latitude": 21.1702,
+  "longitude": 72.8311,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Bhopal, Madhya Pradesh",
+  "latitude": 23.2599,
+  "longitude": 77.4126,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Indore, Madhya Pradesh",
+  "latitude": 22.7196,
+  "longitude": 75.8577,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Kolkata, West Bengal",
+  "latitude": 22.5726,
+  "longitude": 88.3639,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Bhubaneswar, Odisha",
+  "latitude": 20.2961,
+  "longitude": 85.8245,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Patna, Bihar",
+  "latitude": 25.5941,
+  "longitude": 85.1376,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Chandigarh",
+  "latitude": 30.7333,
+  "longitude": 76.7794,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Guwahati, Assam",
+  "latitude": 26.1445,
+  "longitude": 91.7362,
+  "timeZone": "Asia/Kolkata"
+ },
+ {
+  "name": "Colombo, Sri Lanka",
+  "latitude": 6.9271,
+  "longitude": 79.8612,
+  "timeZone": "Asia/Colombo"
+ },
+ {
+  "name": "Kathmandu, Nepal",
+  "latitude": 27.7172,
+  "longitude": 85.324,
+  "timeZone": "Asia/Kathmandu"
+ },
+ {
+  "name": "Dubai, UAE",
+  "latitude": 25.2048,
+  "longitude": 55.2708,
+  "timeZone": "Asia/Dubai"
+ },
+ {
+  "name": "Singapore",
+  "latitude": 1.3521,
+  "longitude": 103.8198,
+  "timeZone": "Asia/Singapore"
+ },
+ {
+  "name": "London, UK",
+  "latitude": 51.5074,
+  "longitude": -0.1278,
+  "timeZone": "Europe/London"
+ },
+ {
+  "name": "New York, USA",
+  "latitude": 40.7128,
+  "longitude": -74.006,
+  "timeZone": "America/New_York"
+ },
+ {
+  "name": "Chicago, USA",
+  "latitude": 41.8781,
+  "longitude": -87.6298,
+  "timeZone": "America/Chicago"
+ },
+ {
+  "name": "Dallas, USA",
+  "latitude": 32.7767,
+  "longitude": -96.797,
+  "timeZone": "America/Chicago"
+ },
+ {
+  "name": "Houston, USA",
+  "latitude": 29.7604,
+  "longitude": -95.3698,
+  "timeZone": "America/Chicago"
+ },
+ {
+  "name": "San Francisco, USA",
+  "latitude": 37.7749,
+  "longitude": -122.4194,
+  "timeZone": "America/Los_Angeles"
+ },
+ {
+  "name": "Toronto, Canada",
+  "latitude": 43.6532,
+  "longitude": -79.3832,
+  "timeZone": "America/Toronto"
+ },
+ {
+  "name": "Sydney, Australia",
+  "latitude": -33.8688,
+  "longitude": 151.2093,
+  "timeZone": "Australia/Sydney"
+ }
+]

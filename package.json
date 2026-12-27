@@ -1,0 +1,43 @@
+{
+  "name": "panchangam-pdf-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone PDF generation core for the 2027 Vedic / Telugu Panchangam report (no DB, auth or payments).",
+  "type": "module",
+  "scripts": {
+    "setup": "playwright install chromium",
+    "typecheck": "tsc --noEmit",
+    "generate": "tsx src/generate-pdf.ts",
+    "generate:en": "tsx src/generate-pdf.ts --lang=en",
+    "generate:te": "tsx src/generate-pdf.ts --lang=te",
+    "generate:hi": "tsx src/generate-pdf.ts --lang=hi",
+    "generate:ta": "tsx src/generate-pdf.ts --lang=ta",
+    "generate:all": "tsx src/generate-pdf.ts --lang=all",
+    "smoke": "tsx src/smoke.ts",
+    "serve": "tsx src/server/index.ts",
+    "check:engine": "tsx src/engine/check.ts"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "@fontsource/noto-sans-tamil": "^5.3.1",
+    "@fontsource/noto-sans-telugu": "^5.3.1",
+    "astronomy-engine": "^2.1.19",
+    "handlebars": "^4.7.10",
+    "playwright": "^1.66.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "CLAUDE.md"
+  ]
+}
