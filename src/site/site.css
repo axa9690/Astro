@@ -237,6 +237,24 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
 .tile .inside li { position: relative; padding-left: 20px; font: 400 .92rem/1.45 var(--ui); color: var(--cream); }
 .tile .inside li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 8px rgba(255, 210, 63, .6); }
 .actions.cta { margin-top: 18px; }
+.checkout { max-width: 440px; margin: 22px auto 0; text-align: center; }
+.co-price { font: 500 1.05rem/1.4 var(--ui); color: var(--cream); margin-bottom: 14px; }
+.co-price.struck strong { text-decoration: line-through; opacity: .55; }
+.co-price strong { color: var(--yellow); font-weight: 700; font-size: 1.25rem; }
+.co-coupon, .co-phone { text-align: left; margin-bottom: 14px; }
+.co-coupon label, .co-phone label { display: block; margin: 0 0 6px; font: 600 12px/1.2 var(--caps); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); }
+.co-row { display: flex; gap: 10px; }
+.checkout input { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 10px; font: 400 16px var(--ui); color: var(--cream); background: rgba(8, 6, 3, .85); border: 1px solid var(--line); color-scheme: dark; }
+.checkout input::placeholder { color: #7d7152; }
+.checkout input:focus { outline: none; border-color: var(--yellow); box-shadow: var(--glow); }
+.co-row input { flex: 1; min-width: 0; text-transform: uppercase; }
+.co-row input::placeholder { text-transform: none; }
+.btn.small { min-height: 48px; padding: 0 20px; }
+.co-free { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--yellow); border-radius: 10px; background: rgba(255, 210, 63, .1); color: var(--yellow); font: 600 .95rem/1.3 var(--ui); }
+.co-msg { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; font-size: .92rem; color: var(--cream); background: rgba(217, 178, 74, .08); border: 1px solid var(--line); }
+.co-msg.bad { border-color: #ff7a59; background: rgba(255, 122, 89, .1); color: #ffd2c4; }
+.co-msg.ok { border-color: var(--yellow); color: var(--yellow); font-weight: 600; }
+.result.notice { text-align: center; padding-top: 12vh; }
 .actions.again { margin-top: 6px; }
 .linkbtn { background: none; border: 0; padding: 10px 14px; cursor: pointer; font: 600 12px var(--caps); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 900px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 16px; } .tile { padding: 22px 22px; } }

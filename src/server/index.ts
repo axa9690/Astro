@@ -5,7 +5,14 @@
  *   POST /api/report         → application/pdf   (JSON body: person details + language)
  *   POST /api/report?format=json → the computed ReportData (debugging)
  *
- * No DB, auth or payments. Nothing from the request is stored or logged; contact details are validated and dropped.
+ *   GET  /api/checkout-config   → { paymentsEnabled, priceInr, mode }   (public facts only)
+ *   POST /api/validate-coupon   → { valid, token? }                      (100%-off codes, server-side only)
+ *   POST /api/create-order      → { bypassed, token } or { order_id, payment_session_id }
+ *   GET  /api/verify-order      → { paid, status }                       (asks Cashfree; or checks a free token)
+ *   POST /api/cashfree-webhook  → logs paid orders (signature checked)
+ *
+ * No database. Nothing from the request is stored or logged; contact details are validated and dropped.
+ * Payments live in ./payments.ts. With PAYMENTS_ENABLED=false (the default) the PDF is open, as before.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
@@ -19,6 +26,10 @@ import { summarize } from '../engine/summary';
 import { searchPlaces, warmPlaces } from '../engine/places';
 import { personalizeReport } from '../engine/personalize';
 import { LANGS, validateReport, type Lang } from '../types/report';
+import {
+  PaymentError, cleanPhone, couponValid, createCashfreeOrder, describeWebhook, detailsHash, issueToken, loadPaymentsConfig,
+  orderPaidFor, orderStatus, tokenValid, webhookSignatureValid, type FetchLike, type PaymentsConfig,
+} from './payments';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 16 * 1024;
@@ -31,9 +42,15 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png',
 };
-const SITE_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; " +
-  "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** Strict by default. Only when payments are on does it allow Cashfree's checkout script and its pages. */
+function siteCsp(payments: boolean): string {
+  const cf = payments ? ' https://*.cashfree.com' : '';
+  return (
+    `default-src 'self'; script-src 'self'${payments ? ' https://sdk.cashfree.com' : ''}; style-src 'self' 'unsafe-inline'; font-src 'self'; ` +
+    `img-src 'self' data: blob:${cf}; connect-src 'self'${cf}; frame-src ${payments ? 'https://*.cashfree.com' : "'none'"}; ` +
+    `object-src 'none'; base-uri 'none'; form-action ${payments ? "'self' https://*.cashfree.com" : "'none'"}; frame-ancestors 'none'`
+  );
+}
 async function siteAssets(): Promise<Map<string, { file: string; type: string }>> {
   const map = new Map<string, { file: string; type: string }>();
   for (const name of await readdir(SITE)) {
@@ -81,9 +98,24 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+async function readRaw(req: IncomingMessage, max = 64 * 1024): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > max) throw new HttpError(413, ['Request body too large']);
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 // ── rate limit (per client address, in memory) ──
 const hits = new Map<string, number[]>();
 const searchHits = new Map<string, number[]>();
+const orderHits = new Map<string, number[]>();
+const couponHits = new Map<string, number[]>();
+const verifyHits = new Map<string, number[]>();
+const hookHits = new Map<string, number[]>();
 function overLimit(table: Map<string, number[]>, ip: string, max: number): boolean {
   const now = Date.now();
   const recent = (table.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
@@ -94,6 +126,19 @@ function overLimit(table: Map<string, number[]>, ip: string, max: number): boole
 const limited = (ip: string): boolean => overLimit(hits, ip, RATE_LIMIT.max);
 /** City search is cheap; typing fires several requests, so it gets its own, wider limit. */
 const searchLimited = (ip: string): boolean => overLimit(searchHits, ip, 240);
+
+/**
+ * The client address. Behind Cloud Run or another single trusted proxy set TRUST_PROXY=1: the address that proxy added
+ * (last entry of X-Forwarded-For) is used, because every request otherwise appears to come from the proxy itself.
+ */
+function clientIp(req: IncomingMessage): string {
+  if (process.env['TRUST_PROXY'] === '1') {
+    const fwd = req.headers['x-forwarded-for'];
+    const last = (Array.isArray(fwd) ? fwd.join(',') : fwd ?? '').split(',').pop()?.trim();
+    if (last) return last.slice(0, 64);
+  }
+  return req.socket.remoteAddress ?? 'unknown';
+}
 
 // ── shared browser + small queue ──
 let browserPromise: Promise<Browser> | null = null;
@@ -170,12 +215,33 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
   return { person, lang: language as Lang };
 }
 
-async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  const { person, lang } = parseInput(await readJson(req));
+interface Services {
+  payments: PaymentsConfig;
+  fetchImpl: FetchLike;
+}
+
+/** Who may get the full report: everyone while payments are off, otherwise a valid free token or a PAID order for these birth details. */
+async function authorized(svc: Services, person: PersonInput, raw: unknown): Promise<boolean> {
+  if (!svc.payments.enabled) return true;
+  const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const hash = detailsHash(svc.payments, person);
+  if (typeof o['accessToken'] === 'string' && tokenValid(svc.payments, o['accessToken'], hash)) return true;
+  if (typeof o['orderId'] === 'string') return orderPaidFor(svc.payments, o['orderId'], hash, svc.fetchImpl);
+  return false;
+}
+
+async function handleReport(svc: Services, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  const raw = await readJson(req);
+  const { person, lang } = parseInput(raw);
+  const format = url.searchParams.get('format');
   const data = buildReport(person); // contact is not copied into the report
   validateReport(data);
-  if (url.searchParams.get('format') === 'json') return sendJson(res, 200, data);
-  if (url.searchParams.get('format') === 'summary') return sendJson(res, 200, summarize(data));
+  if (format === 'summary') return sendJson(res, 200, summarize(data)); // the free teaser
+  // The PDF and the full JSON are the paid product.
+  if (!(await authorized(svc, person, raw))) {
+    return sendJson(res, 402, { errors: ['Payment is needed to get the full report.'], code: 'payment_required' });
+  }
+  if (format === 'json') return sendJson(res, 200, data);
 
   // Optional LLM rewrite of pages 4-6 (off unless PERSONALIZE_PROVIDER is set). Any failure keeps the deterministic text.
   let final = data;
@@ -197,10 +263,82 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL)
   });
 }
 
-export function createApp(): ReturnType<typeof createServer> {
+// ── payments ──
+const checkoutConfig = (p: PaymentsConfig): unknown => ({ paymentsEnabled: p.enabled, priceInr: p.enabled ? p.priceInr : 0, mode: p.env });
+
+/** Coupon check on its own, so the page can show "100% discount applied" before the button is pressed. */
+async function handleValidateCoupon(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const raw = await readJson(req);
+  const { person } = parseInput(raw);
+  const code = (raw as Record<string, unknown>)['coupon'];
+  if (!couponValid(svc.payments, code)) return sendJson(res, 200, { valid: false });
+  return sendJson(res, 200, { valid: true, token: issueToken(svc.payments, 'coupon', detailsHash(svc.payments, person)) });
+}
+
+async function handleCreateOrder(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const raw = await readJson(req);
+  const { person } = parseInput(raw); // only valid birth details can be sold
+  const o = raw as Record<string, unknown>;
+  const hash = detailsHash(svc.payments, person);
+  // 1. launch switch: nobody pays, Cashfree is not called.
+  if (!svc.payments.enabled) return sendJson(res, 200, { bypassed: true, reason: 'launch', token: issueToken(svc.payments, 'launch', hash) });
+  // 2. a 100%-off coupon. A wrong code is an error, never a silent charge.
+  if (typeof o['coupon'] === 'string' && o['coupon'].trim()) {
+    if (!couponValid(svc.payments, o['coupon'])) throw new HttpError(400, ['That coupon code is not valid.']);
+    return sendJson(res, 200, { bypassed: true, reason: 'coupon', token: issueToken(svc.payments, 'coupon', hash) });
+  }
+  // 3. Cashfree order.
+  const contact = (typeof o['contact'] === 'object' && o['contact'] !== null ? o['contact'] : {}) as Record<string, unknown>;
+  const phone = cleanPhone(o['phone'] ?? contact['phone']);
+  if (!phone) throw new HttpError(400, ['Please enter a valid mobile number for the payment receipt.']);
+  try {
+    const order = await createCashfreeOrder(svc.payments, { hash, phone }, svc.fetchImpl);
+    return sendJson(res, 200, { bypassed: false, order_id: order.orderId, payment_session_id: order.paymentSessionId });
+  } catch (e) {
+    if (e instanceof PaymentError) throw new HttpError(e.status, [e.message]);
+    throw e;
+  }
+}
+
+/** Return-page check. `?order_id=` asks Cashfree (PAID or not); `?token=` checks a free-access token's signature and expiry. */
+async function handleVerifyOrder(svc: Services, res: ServerResponse, url: URL): Promise<void> {
+  if (!svc.payments.enabled) return sendJson(res, 200, { paid: true, status: 'FREE_LAUNCH' });
+  const token = url.searchParams.get('token');
+  if (token) return sendJson(res, 200, tokenValid(svc.payments, token, null) ? { paid: true, status: 'FREE_ACCESS' } : { paid: false, status: 'INVALID_TOKEN' });
+  const orderId = url.searchParams.get('order_id');
+  if (!orderId) throw new HttpError(400, ['order_id or token is required']);
+  try {
+    const st = await orderStatus(svc.payments, orderId.slice(0, 60), svc.fetchImpl);
+    return sendJson(res, 200, { paid: st.paid, status: st.status });
+  } catch (e) {
+    if (e instanceof PaymentError) throw new HttpError(e.status, [e.message]);
+    throw e;
+  }
+}
+
+/** Cashfree's server-to-server notice. It only writes a log line, so a customer who closed the tab can be found later. */
+async function handleWebhook(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (!svc.payments.enabled) throw new HttpError(404, ['Not found']);
+  const raw = await readRaw(req); // the signature covers the raw text, not parsed JSON
+  const ok = webhookSignatureValid(svc.payments, raw, req.headers['x-webhook-signature'], req.headers['x-webhook-timestamp']);
+  if (!ok) throw new HttpError(401, ['Invalid signature']);
+  const info = describeWebhook(raw);
+  if (info && /SUCCESS/i.test(`${info.type} ${info.status}`)) console.log(`payment: ${info.type} order=${info.orderId} status=${info.status} amount=${info.amount}`);
+  return sendJson(res, 200, { ok: true });
+}
+
+export interface AppOptions {
+  payments?: PaymentsConfig;
+  /** For tests: replaces the network call to Cashfree. */
+  fetchImpl?: FetchLike;
+}
+
+export function createApp(opts: AppOptions = {}): ReturnType<typeof createServer> {
   let formHtml: Promise<string> | null = null;
   let places: Promise<string> | null = null;
   const assets = siteAssets();
+  const svc: Services = { payments: opts.payments ?? loadPaymentsConfig(), fetchImpl: opts.fetchImpl ?? ((u, i) => fetch(u, i) as ReturnType<FetchLike>) };
+  const csp = siteCsp(svc.payments.enabled);
   return createServer((req, res) => {
     void (async () => {
       try {
@@ -211,12 +349,14 @@ export function createApp(): ReturnType<typeof createServer> {
             const cacheable = hit.type === TYPES['.woff2'] || hit.type === TYPES['.png'];
             return send(res, 200, await readFile(hit.file), {
               'content-type': hit.type,
-              'content-security-policy': SITE_CSP,
+              'content-security-policy': csp,
               ...(cacheable ? { 'cache-control': 'public, max-age=86400' } : {}),
             });
           }
         }
         if (req.method === 'GET' && url.pathname === '/classic') {
+          // The plain form cannot take a payment, so while payments are on it sends people to the main site.
+          if (svc.payments.enabled) return send(res, 302, '', { location: '/' });
           formHtml ??= readFile(path.join(HERE, 'form.html'), 'utf8');
           return send(res, 200, await formHtml, {
             'content-type': 'text/html; charset=utf-8',
@@ -225,7 +365,7 @@ export function createApp(): ReturnType<typeof createServer> {
           });
         }
         if (req.method === 'GET' && url.pathname === '/api/places' && url.searchParams.has('q')) {
-          if (searchLimited(req.socket.remoteAddress ?? 'unknown')) throw new HttpError(429, ['Too many searches, try again in a minute']);
+          if (searchLimited(clientIp(req))) throw new HttpError(429, ['Too many searches, try again in a minute']);
           const q = (url.searchParams.get('q') ?? '').slice(0, 60);
           return sendJson(res, 200, searchPlaces(q, 8));
         }
@@ -235,8 +375,25 @@ export function createApp(): ReturnType<typeof createServer> {
         }
         if (req.method === 'GET' && url.pathname === '/health') return sendJson(res, 200, { ok: true });
         if (req.method === 'POST' && url.pathname === '/api/report') {
-          if (limited(req.socket.remoteAddress ?? 'unknown')) throw new HttpError(429, ['Too many requests, try again in a minute']);
-          return await handleReport(req, res, url);
+          if (limited(clientIp(req))) throw new HttpError(429, ['Too many requests, try again in a minute']);
+          return await handleReport(svc, req, res, url);
+        }
+        if (req.method === 'GET' && url.pathname === '/api/checkout-config') return sendJson(res, 200, checkoutConfig(svc.payments));
+        if (req.method === 'POST' && url.pathname === '/api/validate-coupon') {
+          if (overLimit(couponHits, clientIp(req), 8)) throw new HttpError(429, ['Too many attempts, try again in a minute']);
+          return await handleValidateCoupon(svc, req, res);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/create-order') {
+          if (overLimit(orderHits, clientIp(req), 10)) throw new HttpError(429, ['Too many requests, try again in a minute']);
+          return await handleCreateOrder(svc, req, res);
+        }
+        if (req.method === 'GET' && url.pathname === '/api/verify-order') {
+          if (overLimit(verifyHits, clientIp(req), 30)) throw new HttpError(429, ['Too many requests, try again in a minute']);
+          return await handleVerifyOrder(svc, res, url);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/cashfree-webhook') {
+          if (overLimit(hookHits, clientIp(req), 120)) throw new HttpError(429, ['Too many requests']);
+          return await handleWebhook(svc, req, res);
         }
         throw new HttpError(404, ['Not found']);
       } catch (err) {
@@ -249,9 +406,21 @@ export function createApp(): ReturnType<typeof createServer> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // Local convenience: read ./.env when it exists (Cloud Run and Docker set real environment variables instead).
+  try {
+    process.loadEnvFile('.env');
+  } catch {
+    /* no .env file: fine */
+  }
+  const payments = loadPaymentsConfig(); // throws a plain message when payments are on but something is missing
+  console.log(
+    payments.enabled
+      ? `Payments: ON (Cashfree ${payments.env}, INR ${payments.priceInr.toFixed(2)}, ${payments.coupons.length} coupon code(s))`
+      : `Payments: OFF (free launch access${payments.coupons.length ? `, ${payments.coupons.length} coupon code(s) set but unused` : ''})`,
+  );
   const port = Number(process.env['PORT'] ?? 3000);
   const host = process.env['HOST'] ?? '127.0.0.1';
-  const server = createApp();
+  const server = createApp({ payments });
   server.listen(port, host, () => console.log(`Panchangam report server: http://${host}:${port}`));
   setTimeout(() => console.log(`City index ready: ${warmPlaces()} places`), 50);
   const stop = (): void => {

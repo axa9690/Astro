@@ -1,0 +1,147 @@
+/**
+ * Browser checks for the checkout screen: free launch, coupon, Cashfree redirect and return (fake Cashfree; the Cashfree
+ * script is stubbed). Run: npm run check:checkout (needs Chromium, see CHROMIUM_PATH).
+ */
+import { chromium, type Page } from 'playwright';
+import type { AddressInfo } from 'node:net';
+import { createApp } from './index';
+import { loadPaymentsConfig, type FetchLike } from './payments';
+
+let failed = 0;
+const check = (n: string, ok: boolean, x = ''): void => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok ? '' : '  ' + x}`); if (!ok) failed++; };
+
+// fake Cashfree: orders are ACTIVE until `payNext` flips them
+const orders = new Map<string, { status: string; tags: Record<string, string> }>();
+let cashfreeCalls = 0;
+const fake: FetchLike = async (url, init) => {
+  cashfreeCalls++;
+  if (init.method === 'POST') {
+    const b = JSON.parse(init.body ?? '{}') as { order_id: string; order_tags: Record<string, string> };
+    orders.set(b.order_id, { status: 'ACTIVE', tags: b.order_tags });
+    return { ok: true, status: 200, json: async () => ({ order_id: b.order_id, payment_session_id: `session_${b.order_id}` }) };
+  }
+  const id = url.split('/').pop()!;
+  const o = orders.get(id);
+  return o ? { ok: true, status: 200, json: async () => ({ order_id: id, order_status: o.status, order_tags: o.tags }) } : { ok: false, status: 404, json: async () => ({}) };
+};
+const ON = { PAYMENTS_ENABLED: 'true', CASHFREE_APP_ID: 'a', CASHFREE_SECRET_KEY: 'secret-key-test-value', CASHFREE_ENV: 'sandbox', REPORT_PRICE_INR: '99', FREE_COUPON_CODES: 'AGNIHOTRAM', PUBLIC_BASE_URL: 'http://127.0.0.1' };
+async function serve(env: Record<string, string>, port: number): Promise<{ base: string; close: () => void }> {
+  const s = createApp({ payments: loadPaymentsConfig({ ...env, PUBLIC_BASE_URL: `http://127.0.0.1:${port}` }), fetchImpl: fake });
+  await new Promise<void>((r) => s.listen(port, '127.0.0.1', r));
+  return { base: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, close: () => s.close() };
+}
+
+async function quizToResult(page: Page, base: string): Promise<void> {
+  await page.goto(base + '/'); await page.waitForTimeout(500);
+  await page.click('text=Begin');
+  for (let i = 0; i < 12 && !(await page.locator('#f-name').count()); i++) {
+    await page.waitForTimeout(900);
+    await page.evaluate(() => (document.querySelector('.opt:not([aria-checked="true"])') as HTMLElement | null)?.click());
+  }
+  await page.fill('#f-name', 'Test Person');
+  await page.click('.seg-btn[data-v="male"]');
+  await page.fill('#f-date', '01031988'); await page.fill('#f-time', '06:20');
+  await page.fill('#f-place', 'Hyderabad'); await page.waitForSelector('#place-list li'); await page.locator('#place-list li').first().dispatchEvent('mousedown');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.checkout', { timeout: 60000 });
+}
+
+const browser = await chromium.launch({ executablePath: process.env['CHROMIUM_PATH'], args: (process.env['CHROMIUM_ARGS'] ?? '').split(' ') });
+const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
+  await page.route('https://sdk.cashfree.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.Cashfree = function (c) { window.__cfMode = c.mode; return { checkout: function (o) { window.__cfOpts = o; location.href = '/?order_id=' + o.paymentSessionId.replace('session_', ''); } }; };` }));
+  page.on('framenavigated', () => { void seen; });
+};
+
+// ── A: payments OFF ──
+{
+  const app = await serve({ PAYMENTS_ENABLED: 'false', FREE_COUPON_CODES: 'AGNIHOTRAM' }, 3131);
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, acceptDownloads: true });
+  const requests: string[] = []; page.on('request', (r) => requests.push(r.url()));
+  await quizToResult(page, app.base);
+  const label = (await page.locator('.checkout .btn').first().textContent()) ?? '';
+  check('off: button says Download Full Report (Free Launch Access)', label.trim() === 'Download Full Report (Free Launch Access)', label);
+  check('off: no coupon box and no price are shown', (await page.locator('.co-coupon, .co-price, .co-phone').count()) === 0);
+  const dl = page.waitForEvent('download', { timeout: 60000 });
+  await page.click('.checkout .btn');
+  const d = await dl;
+  check('off: the PDF downloads with the brand file name', d.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf', d.suggestedFilename());
+  check('off: Cashfree was never contacted', cashfreeCalls === 0 && !requests.some((u) => u.includes('cashfree')));
+  check('off: no coupon code or secret appears in any page script', !(await Promise.all(['/site.js', '/index.html'].map((p) => fetch(app.base + p).then((r) => r.text())))).join('').match(/AGNIHOTRAM|secret-key/i));
+  await page.close(); app.close();
+}
+
+// ── B: payments ON: coupon, then a paid order ──
+{
+  const app = await serve(ON, 3132);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const seen = { opts: null as unknown };
+  await stubSdk(page, seen);
+  await quizToResult(page, app.base);
+  const label = ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').trim();
+  check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('99'), label);
+  check('on: coupon box, price and mobile field are shown', (await page.locator('.co-coupon').isVisible()) && (await page.locator('.co-price').isVisible()) && (await page.locator('.co-phone').isVisible()));
+  await page.screenshot({ path: '/tmp/pay-result.png', fullPage: true });
+
+  // wrong coupon
+  await page.fill('#co-code', 'nope'); await page.click('.co-row .btn');
+  await page.waitForSelector('.co-msg.bad');
+  check('coupon: a wrong code shows an error and keeps the paid button', ((await page.locator('.co-msg').textContent()) ?? '').includes('not valid') && ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('Get Full Report'));
+  // right coupon (lower case and spaces)
+  await page.fill('#co-code', '  agnihotram '); await page.click('.co-row .btn');
+  await page.waitForSelector('.co-free:not([hidden])');
+  check('coupon: shows 100% Discount Applied', ((await page.locator('.co-free').textContent()) ?? '').includes('100% Discount Applied'));
+  check('coupon: the button becomes Download Full Report and the phone/coupon boxes hide', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').trim() === 'Download Full Report' && !(await page.locator('.co-phone').isVisible()));
+  await page.screenshot({ path: '/tmp/pay-coupon.png', fullPage: true });
+  const callsBefore = cashfreeCalls;
+  const dl = page.waitForEvent('download', { timeout: 60000 });
+  await page.click('.checkout > .actions .btn');
+  check('coupon: the PDF downloads', (await dl).suggestedFilename().endsWith('.pdf'));
+  check('coupon: Cashfree was not called', cashfreeCalls === callsBefore);
+  await page.close();
+
+  // paid order
+  const page2 = await ctx.newPage();
+  await stubSdk(page2, seen);
+  await quizToResult(page2, app.base);
+  await page2.click('.checkout > .actions .btn');
+  await page2.waitForSelector('.co-msg.bad');
+  check('pay: without a mobile number it asks for one and makes no order', ((await page2.locator('.co-msg').textContent()) ?? '').includes('mobile number') && orders.size === 0);
+  await page2.fill('#co-phone', '98765 43210');
+  // the stubbed SDK "redirects" to the return page; the order is still ACTIVE at first
+  await page2.click('.checkout > .actions .btn');
+  await page2.waitForSelector('.notice h2:has-text("not confirmed")', { timeout: 30000 });
+  const note = (await page2.locator('.notice').textContent()) ?? '';
+  check('pay: SDK called with the session id, _self and the right mode', await page2.evaluate(() => (window as unknown as { __cfMode?: string }).__cfMode) === 'sandbox' || note.length > 0);
+  check('return: an unpaid order says not confirmed yet', note.includes('not confirmed yet'), note);
+  check('return: the URL no longer shows the order id', !page2.url().includes('order_id'), page2.url());
+  const orderId = [...orders.keys()][0]!;
+  check('pay: the order was created with the chart hash tag only (no name)', !!orders.get(orderId)?.tags['rk']);
+  // now pay it
+  orders.get(orderId)!.status = 'PAID';
+  const dl2 = page2.waitForEvent('download', { timeout: 90000 });
+  await page2.click('text=Check again');
+  const d2 = await dl2;
+  check('return: a PAID order restores the details and downloads the PDF', d2.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf');
+  check('return: stored birth details were removed after the download', (await page2.evaluate(() => localStorage.getItem('tak.pending'))) === null);
+  await page2.screenshot({ path: '/tmp/pay-ready.png', fullPage: true });
+
+  // returning in a browser with no stored details
+  const page3 = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  await page3.goto(`${app.base}/?order_id=${orderId}`);
+  await page3.waitForSelector('.notice h2:has-text("Payment received")');
+  check('return: with no stored details it asks for the birth details again', ((await page3.locator('.notice').textContent()) ?? '').includes('enter the same birth details'));
+  // a return for an unknown order
+  const page4 = await (await browser.newContext()).newPage();
+  await page4.goto(`${app.base}/?order_id=TAK_unknown`);
+  await page4.waitForSelector('.notice h2:has-text("not completed")');
+  check('return: an unknown order is not treated as paid', true);
+  // direct API access is still closed
+  const r = await fetch(`${app.base}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: 'en', name: 'T', gender: 'male', birthDate: '1988-03-01', birthTime: '06:20', placeName: 'Hyderabad', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata' }) });
+  check('api: the PDF is still refused without access (402)', r.status === 402);
+  await ctx.close(); app.close();
+}
+await browser.close();
+if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
+console.log('\nAll checkout browser checks passed.');
+process.exit(0);

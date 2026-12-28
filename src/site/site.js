@@ -81,7 +81,7 @@ function paintBackground() {
 }
 
 // ── state ──
-const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null };
+const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, mode: 'sandbox' }, paidOrder: null };
 
 const SHORT = { career: 'your career', finances: 'money', love: 'love', health: 'your health', family: 'your family' };
 const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
@@ -398,18 +398,17 @@ async function submitDetails(f) {
   f.submit.disabled = true;
   loading();
   const started = Date.now();
-  const post = (q) => fetch(`/api/report${q}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   try {
-    const [sum, pdf] = await Promise.all([post('?format=summary'), post('')]);
-    if (!sum.ok || !pdf.ok) {
-      const j = await (sum.ok ? pdf : sum).json().catch(() => ({ errors: ['Something went wrong. Please try again.'] }));
+    // Only the free teaser is made here. The PDF is made after payment, a coupon or the free launch switch (see checkoutPanel).
+    const sum = await fetch('/api/report?format=summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!sum.ok) {
+      const j = await sum.json().catch(() => ({ errors: ['Something went wrong. Please try again.'] }));
       throw Object.assign(new Error('bad'), { list: j.errors });
     }
     const summary = await sum.json();
-    const blob = await pdf.blob();
     const wait = Math.max(0, 4200 - (Date.now() - started));
     await new Promise((r) => setTimeout(r, reduceMotion ? 0 : wait));
-    result(summary, URL.createObjectURL(blob), body.language);
+    result(summary, body);
   } catch (e) {
     details();
     const box = document.querySelector('.err');
@@ -439,12 +438,153 @@ function loading() {
   }, 1000);
 }
 
-function result(s, url, lang) {
+// ── checkout: free launch, coupon, or Cashfree ──
+const PENDING_KEY = 'tak.pending';
+const PENDING_TTL = 24 * 60 * 60 * 1000;
+const rupees = (n) => `\u20B9${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const apiErrors = async (res) => (await res.json().catch(() => ({}))).errors ?? ['Something went wrong. Please try again.'];
+
+/** Birth details are kept on this device only while the person is away paying, and removed after the download. No contact details. */
+function savePending(body) {
+  try {
+    const { contact, ...rest } = body; // eslint-disable-line no-unused-vars
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ t: Date.now(), body: rest }));
+  } catch { /* storage blocked: the return page will ask for the details again */ }
+}
+function loadPending() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null');
+    return p && Date.now() - p.t < PENDING_TTL ? p.body : null;
+  } catch { return null; }
+}
+const clearPending = () => { try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ } };
+
+/** Cashfree's checkout script is loaded only when payments are on, in the mode the server reports (sandbox or production). */
+let cashfreeLoad = null;
+function loadCashfree() {
+  cashfreeLoad ??= new Promise((resolve, reject) => {
+    const make = () => resolve(window.Cashfree({ mode: state.checkout.mode }));
+    if (window.Cashfree) return make();
+    const s = document.createElement('script');
+    s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+    s.onload = make;
+    s.onerror = () => { cashfreeLoad = null; reject(new Error('sdk')); };
+    document.head.append(s);
+  });
+  return cashfreeLoad;
+}
+
+/** Asks the server for the PDF with proof of access, then shows the download buttons. Returns an error text or ''. */
+async function fetchReport(body, access) {
+  const res = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...access }) });
+  if (res.status === 402) return 'PAYMENT';
+  if (!res.ok) return (await apiErrors(res)).join(' ');
+  return URL.createObjectURL(await res.blob());
+}
+
+function checkoutPanel(body) {
+  const cfg = state.checkout;
+  const paying = cfg.paymentsEnabled;
+  const fileName = `Tara-Astro-Kundli-2027-${body.language}.pdf`;
+  const box = h('div', { class: 'checkout' });
+  const msg = h('p', { class: 'co-msg', role: 'status', 'aria-live': 'polite', hidden: true });
+  const say = (text, kind = '') => { msg.hidden = !text; msg.textContent = text; msg.className = `co-msg ${kind}`; };
+  let coupon = null; // { token } once a valid code was applied
+  let busy = false;
+
+  const main = h('button', { class: 'btn', type: 'button' });
+  const price = paying ? h('p', { class: 'co-price' }, 'Full 7-page report: ', h('strong', {}, rupees(cfg.priceInr))) : null;
+  const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Enter code', 'aria-label': 'Coupon code' });
+  const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, 'Apply');
+  const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: '10-digit mobile number', 'aria-label': 'Mobile number for the payment receipt', value: body.contact?.phone ?? '' });
+  const couponBox = paying ? h('div', { class: 'co-coupon' },
+    h('label', { for: 'co-code' }, 'Have a coupon code?'),
+    h('div', { class: 'co-row' }, couponInput, applyBtn)) : null;
+  const phoneBox = paying ? h('div', { class: 'co-phone' },
+    h('label', { for: 'co-phone' }, 'Mobile number'),
+    phoneInput, h('p', { class: 'fine' }, 'Needed by the payment service for your receipt. Not stored by us.')) : null;
+  const badge = h('p', { class: 'co-free', hidden: true }, '100% Discount Applied \u2014 Free Access');
+
+  const label = () => {
+    if (!paying) return 'Download Full Report (Free Launch Access)';
+    if (coupon || state.paidOrder) return 'Download Full Report';
+    return `Get Full Report \u2014 ${rupees(cfg.priceInr)}`;
+  };
+  const refresh = () => {
+    main.textContent = label();
+    badge.hidden = !coupon;
+    if (price) price.classList.toggle('struck', !!coupon);
+    if (couponBox) couponBox.hidden = !!coupon || !!state.paidOrder;
+    if (phoneBox) phoneBox.hidden = !!coupon || !!state.paidOrder;
+  };
+
+  const ready = (url) => {
+    clearPending();
+    const dl = h('a', { class: 'btn', href: url, download: fileName }, 'Download PDF');
+    const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, 'Open in new tab');
+    box.replaceChildren(h('p', { class: 'co-msg ok' }, 'Your full report is ready.'), h('div', { class: 'actions' }, dl, open));
+    dl.click(); // starts the download; the buttons stay for another try
+  };
+  const deliver = async (access) => {
+    say('Preparing your report. This takes a few seconds.');
+    const out = await fetchReport(body, access);
+    if (out === 'PAYMENT') {
+      state.paidOrder = null; coupon = null; refresh();
+      return say(access.orderId ? 'That payment belongs to different birth details. Please check the date, time and place of birth, or pay again.' : 'Payment is needed to get the full report.', 'bad');
+    }
+    if (!out.startsWith('blob:')) return say(out, 'bad');
+    ready(out);
+  };
+
+  applyBtn.addEventListener('click', async () => {
+    const code = couponInput.value.trim();
+    if (!code || busy) return say(code ? '' : 'Please type your coupon code.', 'bad');
+    busy = true; applyBtn.disabled = true; say('');
+    try {
+      const res = await fetch('/api/validate-coupon', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, coupon: code }) });
+      if (!res.ok) return say((await apiErrors(res)).join(' '), 'bad');
+      const j = await res.json();
+      if (!j.valid) return say('That code is not valid. Please check it and try again.', 'bad');
+      coupon = { token: j.token }; refresh(); say('');
+    } catch { say('We could not check the code. Please try again.', 'bad'); }
+    finally { busy = false; applyBtn.disabled = false; }
+  });
+  couponInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyBtn.click(); } });
+
+  main.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true; main.disabled = true; say('');
+    try {
+      if (coupon) return await deliver({ accessToken: coupon.token });
+      if (state.paidOrder) return await deliver({ orderId: state.paidOrder });
+      // Launch switch (payments off) or a real payment: the server decides, and says whether Cashfree is needed.
+      const res = await fetch('/api/create-order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, phone: phoneInput.value.trim() || undefined }) });
+      if (!res.ok) return say((await apiErrors(res)).join(' '), 'bad');
+      const order = await res.json();
+      if (order.bypassed) return await deliver({ accessToken: order.token });
+      say('Taking you to the secure payment page.');
+      savePending(body);
+      const cashfree = await loadCashfree();
+      cashfree.checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_self' });
+      return undefined; // the browser leaves this page
+    } catch {
+      say('We could not start the payment. Please check your connection and try again.', 'bad');
+    } finally { busy = false; main.disabled = false; }
+    return undefined;
+  });
+
+  refresh();
+  if (paying) loadCashfree().catch(() => {}); // warm up, so the redirect is quick
+  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), msg].filter(Boolean));
+  if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
+  return box;
+}
+
+function result(s, body) {
   state.screen = 'result';
   setChrome(0, false);
   $('backBtn').hidden = true;
   const t = s.teaser;
-  const fileName = `Tara-Astro-Kundli-2027-${lang}.pdf`;
   const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   // All three insight tiles are visible at once; the buttons come right after them.
   const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', {}, c.text) : null, extra);
@@ -457,12 +597,56 @@ function result(s, url, lang) {
     h('h2', {}, 'Your reading is ready, ', h('em', {}, s.name)),
     h('div', { class: 'facts' }, fact('Zodiac sign', s.lagna), fact('Moon sign', s.moonSign), fact('Birth star', `${s.nakshatra}, pada ${s.pada}`)),
     tiles,
-    h('div', { class: 'actions cta' },
-      h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, 'Get my full report'),
-      h('a', { class: 'btn ghost', href: url, download: fileName }, 'Download PDF')),
+    checkoutPanel(body),
     h('div', { class: 'actions again' }, h('button', { class: 'linkbtn', type: 'button', onclick: welcome }, 'Start again')),
     h('p', { class: 'fine', style: 'text-align:center' }, 'Your details were used only to make this report and were not stored.'));
   show(node);
+}
+
+// ── back from Cashfree (return_url carries ?order_id=...) ──
+function notice(title, text, ...actions) {
+  state.screen = 'notice';
+  setChrome(0, false);
+  $('backBtn').hidden = true;
+  $('steps').hidden = true;
+  show(h('section', { class: 'result notice' }, h('h2', {}, title), h('p', { class: 'q-hint' }, text), h('div', { class: 'actions' }, ...actions)));
+}
+const noticeBtn = (text, fn, ghost = false) => h('button', { class: ghost ? 'btn ghost' : 'btn', type: 'button', onclick: fn }, text);
+
+async function confirmPayment(orderId) {
+  notice('Confirming your payment', 'Please wait a moment.');
+  let v;
+  try {
+    const res = await fetch(`/api/verify-order?order_id=${encodeURIComponent(orderId)}`);
+    if (!res.ok) throw new Error('bad');
+    v = await res.json();
+  } catch {
+    return notice('We could not confirm the payment yet', 'Please check your connection and try again. If money was taken, your payment is safe.',
+      noticeBtn('Check again', () => confirmPayment(orderId)), noticeBtn('Start again', welcome, true));
+  }
+  const pending = loadPending();
+  if (!v.paid) {
+    const waiting = v.status === 'ACTIVE';
+    return notice(waiting ? 'Payment not confirmed yet' : 'Payment was not completed',
+      waiting ? 'If money was taken from your account it is usually confirmed within a few minutes.' : 'If money was taken from your account, your bank normally returns it within a few days.',
+      waiting ? noticeBtn('Check again', () => confirmPayment(orderId)) : null,
+      pending ? noticeBtn('Try again', () => showPending(pending)) : null,
+      noticeBtn('Start again', welcome, true));
+  }
+  state.paidOrder = orderId;
+  if (!pending) {
+    return notice('Payment received', 'Thank you. Please enter the same birth details again to get your report.', noticeBtn('Enter birth details', () => details()));
+  }
+  return showPending(pending);
+}
+async function showPending(body) {
+  try {
+    const res = await fetch('/api/report?format=summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error('bad');
+    result(await res.json(), body);
+  } catch {
+    notice('We could not open your report', 'Please try again. Your payment is safe.', noticeBtn('Try again', () => showPending(body)), noticeBtn('Start again', welcome, true));
+  }
 }
 
 // ── keyboard: number keys pick options ──
@@ -486,6 +670,10 @@ async function boot() {
   try {
     const q = await fetch('/questions.json').then((r) => r.json());
     state.data = q;
+    // Public facts only: whether payments are on, the price and Cashfree's mode. Coupon codes and keys never reach the browser.
+    try { state.checkout = await fetch('/api/checkout-config').then((r) => r.json()); } catch { /* the server still enforces access */ }
+    const back = new URLSearchParams(location.search).get('order_id');
+    if (back && /^[A-Za-z0-9_-]{3,60}$/.test(back)) { history.replaceState(null, '', location.pathname); return confirmPayment(back); }
     welcome();
   } catch {
     stage.replaceChildren(h('p', { class: 'q-hint' }, 'Could not load. Please refresh the page.'));
