@@ -23,6 +23,7 @@ const DEFAULT_DATA = path.join(ROOT, 'src/data/mock-chart.json');
 const TEMPLATE_PATH = path.join(ROOT, 'src/templates/report.html');
 const DEFAULT_OUT = path.join(ROOT, 'out');
 const PARTIALS_DIR = path.join(ROOT, 'src/templates/partials');
+const LOGO_PATH = path.join(ROOT, 'src/assets/logo.png');
 const PX_PER_MM = 96 / 25.4;
 const EXPECTED_PAGES = TOTAL_PAGES;
 
@@ -46,6 +47,13 @@ export interface RenderResult {
   warnings: string[];
 }
 
+let logoCache: string | undefined;
+/** The Tara Astro Kundli logo as a data URI, embedded once in the page CSS so the PDF stays offline and deterministic. */
+async function logoDataUri(): Promise<string> {
+  logoCache ??= `data:image/png;base64,${(await readFile(LOGO_PATH)).toString('base64')}`;
+  return logoCache;
+}
+
 /** Pure: data + language → complete HTML document string. */
 export async function renderHtml(data: ReportData, lang: Lang, opts: RenderOptions = {}): Promise<string> {
   const fonts: FontSetup = buildFonts(lang, opts.fontMode ?? 'embedded');
@@ -62,7 +70,7 @@ export async function renderHtml(data: ReportData, lang: Lang, opts: RenderOptio
     }
   }
   const source = await readFile(TEMPLATE_PATH, 'utf8');
-  return hbs.compile(source)(vm);
+  return hbs.compile(source)({ ...vm, logoUri: await logoDataUri() });
 }
 
 /** Launch Chromium. Set CHROMIUM_PATH (and optionally CHROMIUM_ARGS) to use a custom binary. */

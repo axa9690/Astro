@@ -129,6 +129,10 @@ body {
 }
 .running-head span:last-child { color: #D9D4F0; font-weight: 400; }
 .rh-title { display: inline-flex; align-items: center; gap: 2.4mm; }
+.brand-logo { display: inline-block; flex: none; background-image: url({{{logoUri}}}); background-repeat: no-repeat; background-position: center; background-size: contain; }
+.rh-logo { width: 6.4mm; height: 6.4mm; margin: -1.2mm 0; }
+.rh-brand { font-weight: 700; color: #FFE9B0; letter-spacing: 0.03em; }
+.rh-doc { font-style: normal; font-weight: 400; color: #D9D4F0; padding-left: 2.4mm; border-left: 0.25mm solid rgba(246, 231, 193, 0.45); }
 .om { font-family: 'Noto Sans Devanagari', var(--font); font-size: 12pt; font-weight: 700; color: var(--saffron); line-height: 1; }
 
 .page-foot {
@@ -194,12 +198,12 @@ td.num, th.num { text-align: center; }
   color: #fff;
   background: linear-gradient(135deg, var(--indigo-900) 0%, var(--indigo-700) 60%, #4B2F7C 100%);
 }
-.cover .orn {
+.cover .cover-logo {
   position: absolute;
-  right: -18mm;
-  top: -24mm;
-  width: 84mm;
-  height: 84mm;
+  right: 6mm;
+  top: 3.5mm;
+  width: 46mm;
+  height: 46mm;
 }
 .cover-main { position: relative; }
 .banner {
@@ -426,28 +430,7 @@ td.num, th.num { text-align: center; }
   </div>
 
   <header class="cover">
-    <svg class="orn" viewBox="0 0 200 200" aria-hidden="true">
-      <defs><polygon id="ray" points="100,4 107,40 93,40" fill="#F08A24"/></defs>
-      <circle cx="100" cy="100" r="96" fill="none" stroke="#C9962E" stroke-width="0.8" opacity="0.7"/>
-      <circle cx="100" cy="100" r="76" fill="none" stroke="#C9962E" stroke-width="0.8" opacity="0.55"/>
-      <g opacity="0.9">
-        <use href="#ray"/>
-        <use href="#ray" transform="rotate(30 100 100)"/>
-        <use href="#ray" transform="rotate(60 100 100)"/>
-        <use href="#ray" transform="rotate(90 100 100)"/>
-        <use href="#ray" transform="rotate(120 100 100)"/>
-        <use href="#ray" transform="rotate(150 100 100)"/>
-        <use href="#ray" transform="rotate(180 100 100)"/>
-        <use href="#ray" transform="rotate(210 100 100)"/>
-        <use href="#ray" transform="rotate(240 100 100)"/>
-        <use href="#ray" transform="rotate(270 100 100)"/>
-        <use href="#ray" transform="rotate(300 100 100)"/>
-        <use href="#ray" transform="rotate(330 100 100)"/>
-      </g>
-      <circle cx="100" cy="100" r="44" fill="#F08A24" opacity="0.92"/>
-      <circle cx="100" cy="100" r="34" fill="none" stroke="#FFE9B0" stroke-width="1.2"/>
-      <circle cx="100" cy="100" r="16" fill="#FFE9B0" opacity="0.9"/>
-    </svg>
+    <div class="cover-logo brand-logo" role="img" aria-label="{{brand}}"></div>
 
     <div class="cover-main">
       <span class="banner">{{cover.banner}}</span>
@@ -685,7 +668,7 @@ td.num, th.num { text-align: center; }
   </section>
 
   <div class="disclaimer"><b>{{labels.disclaimerTitle}}</b>{{labels.disclaimer}}</div>
-  <footer class="page-foot closing-foot"><span>{{footer.sample}}</span><span class="closing">{{closing}}</span><span>7 / {{totalPages}}</span></footer>
+  <footer class="page-foot closing-foot"><span>{{#if footer.sample}}{{footer.sample}}{{else}}{{brand}}{{/if}}</span><span class="closing">{{closing}}</span><span>7 / {{totalPages}}</span></footer>
 </section>
 
 </body>

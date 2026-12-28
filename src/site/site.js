@@ -155,7 +155,7 @@ function welcome() {
   state.step = 0;
   setChrome(0, false);
   const node = h('section', { class: 'welcome' },
-    art('<svg class="hero-diya" viewBox="0 0 120 90" aria-hidden="true"><use href="#diya"/></svg>'),
+    h('img', { class: 'hero-logo', src: '/logo.png', alt: 'Tara Astro Kundli', width: '320', height: '320' }),
     h('p', { class: 'blessing', lang: 'sa' }, 'ॐ गुरुभ्यो नमः'),
     h('h1', {}, 'Your 2027, written in the stars'),
     art(KOLAM),
@@ -444,7 +444,7 @@ function result(s, url, lang) {
   setChrome(0, false);
   $('backBtn').hidden = true;
   const t = s.teaser;
-  const fileName = `panchangam-2027-${lang}.pdf`;
+  const fileName = `Tara-Astro-Kundli-2027-${lang}.pdf`;
   const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   // All three insight tiles are visible at once; the buttons come right after them.
   const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', {}, c.text) : null, extra);

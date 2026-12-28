@@ -24,6 +24,7 @@ import {
   formatLongDate,
   formatWeekdayShort,
   BLESSING,
+  BRAND,
   labelsFor,
   LAGNA_ABBR,
   monthLongName,
@@ -188,6 +189,8 @@ export interface ViewModel {
   muhurtham: { title: string; rows: { date: string; weekday: string; detail: string; special: string }[] }[];
   muhurthamNote: string;
   closing: string;
+  /** Product name for the running head and footers. */
+  brand: string;
   footer: { name: string; sample: string };
 }
 
@@ -500,7 +503,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
 
   return {
     lang,
-    title: `${labels.reportTitle} – ${name}`,
+    title: `${BRAND} – ${labels.reportTitle} – ${name}`,
     fontHead: opts.fonts.head,
     fontStack: opts.fonts.stack,
     lineHeight: opts.fonts.lineHeight,
@@ -528,6 +531,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     muhurtham,
     muhurthamNote: labels.muhurthamNote,
     closing: labels.closingBlessing,
+    brand: BRAND,
     footer: { name, sample: data.meta.isSample ? labels.sampleNote : '' },
   };
 }

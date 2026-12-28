@@ -9,6 +9,9 @@ import type { Lang, LocalizedText, PlanetKey, SignKey } from './types/report';
 
 const t = (en: string, te: string, hi: string, ta: string): LocalizedText => ({ en, te, hi, ta });
 
+/** Product name, printed as written in every language (Latin letters). The logo files live in `src/assets` (PDF) and `src/site` (website). */
+export const BRAND = 'Tara Astro Kundli';
+
 /** BCP-47 locales used for date / weekday / month formatting via Intl. */
 export const LOCALES: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN' };
 
@@ -175,7 +178,7 @@ const LABEL_TEXT = {
     'உங்கள் பிறந்த இடத்தில் சூரிய உதய நேரத்தின் திதி, நட்சத்திரம், யோகம் ஆகியவற்றின் அடிப்படையில், உங்கள் ஜன்ம நட்சத்திரம், சந்திர ராசிக்கு ஏற்றவாறு தேர்ந்தெடுக்கப்பட்ட நாட்கள். துல்லியமான முகூர்த்த நேரத்தை புரோகிதர் அல்லது அச்சிட்ட பஞ்சாங்கத்தில் உறுதிசெய்யுங்கள்.',
   ),
 
-  closingBlessing: t('Sarve jana Sukhino bavanthu', 'సర్వే జనాః సుఖినో భవంతు', 'सर्वे जनाः सुखिनो भवन्तु', 'ஸர்வே ஜனா: ஸுகினோ பவந்து'),
+  closingBlessing: t('Sarve Jana Sukhino Bavanthu', 'సర్వే జనాః సుఖినో భవంతు', 'सर्वे जनाः सुखिनो भवन्तु', 'ஸர்வே ஜனா: ஸுகினோ பவந்து'),
 
   disclaimerTitle: t('Please note', 'గమనిక', 'ध्यान दें', 'குறிப்பு'),
   disclaimer: t(

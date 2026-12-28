@@ -29,7 +29,7 @@ const RATE_LIMIT = { windowMs: 60_000, max: 10 };
 const SITE = path.join(HERE, '../site');
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2',
+  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png',
 };
 const SITE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; " +
@@ -39,7 +39,7 @@ async function siteAssets(): Promise<Map<string, { file: string; type: string }>
   for (const name of await readdir(SITE)) {
     const ext = path.extname(name);
     if (name === 'index.html') map.set('/', { file: path.join(SITE, name), type: TYPES['.html']! });
-    else if (['.css', '.js', '.json'].includes(ext)) map.set(`/${name}`, { file: path.join(SITE, name), type: TYPES[ext]! });
+    else if (['.css', '.js', '.json', '.png'].includes(ext)) map.set(`/${name}`, { file: path.join(SITE, name), type: TYPES[ext]! });
   }
   for (const name of await readdir(path.join(SITE, 'fonts'))) {
     if (name.endsWith('.woff2')) map.set(`/fonts/${name}`, { file: path.join(SITE, 'fonts', name), type: TYPES['.woff2']! });
@@ -193,7 +193,7 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL)
   if (result.warnings.length) console.warn('render warnings:', result.warnings.length); // no personal data in logs
   send(res, 200, result.pdf, {
     'content-type': 'application/pdf',
-    'content-disposition': `inline; filename="panchangam-2027-${lang}.pdf"`,
+    'content-disposition': `inline; filename="Tara-Astro-Kundli-2027-${lang}.pdf"`,
   });
 }
 
@@ -208,11 +208,11 @@ export function createApp(): ReturnType<typeof createServer> {
         if (req.method === 'GET' || req.method === 'HEAD') {
           const hit = (await assets).get(url.pathname);
           if (hit) {
-            const isFont = hit.type === TYPES['.woff2'];
+            const cacheable = hit.type === TYPES['.woff2'] || hit.type === TYPES['.png'];
             return send(res, 200, await readFile(hit.file), {
               'content-type': hit.type,
               'content-security-policy': SITE_CSP,
-              ...(isFont ? { 'cache-control': 'public, max-age=86400' } : {}),
+              ...(cacheable ? { 'cache-control': 'public, max-age=86400' } : {}),
             });
           }
         }
