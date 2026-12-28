@@ -540,6 +540,7 @@ td.num, th.num { text-align: center; }
     </table>
   </section>
 
+  {{#if glance.bars.length}}
   <section class="card">
     <h2>{{glance.heading}}</h2>
     <p class="rashi-line">{{glance.rashiLine}}</p>
@@ -552,6 +553,7 @@ td.num, th.num { text-align: center; }
       {{/each}}
     </div>
   </section>
+  {{/if}}
 
   {{> foot n=2}}
 </section>

@@ -17,13 +17,12 @@ import {
   type Personalization,
   type PlanetKey,
   type Prediction,
-  type RashiPhala,
   type ReportData,
   type SlowPlanetTransit,
   type TransitSegment,
   type Weekday,
 } from '../types/report';
-import rashiPhalaTable from '../data/rashi-phala-2027.json' with { type: 'json' };
+import { rashiPhalaFor } from './rashi-phala';
 import {
   AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
   SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3,
@@ -32,14 +31,15 @@ import { detectChartStyle } from './chart-style';
 import { dashaForYear } from './dasha';
 import { areaInsight } from './area-insight';
 import { monthEvents } from './calendar';
-import { areaRelief, deepDive, monthNotes, yearFacts, type FactsInput } from './facts';
+import { areaRelief, deepDive, monthNotes, monthRanges, yearFacts, type FactsInput } from './facts';
 import { muhurthamFor } from './muhurtham';
 import {
   lagnaLongitude, lahiriAyanamsa, positionOf, signIngresses, timezoneLabel, tzOffsetMs, zonedToUtc,
 } from './ephemeris';
 import { DIRECTION, FESTIVALS, GEMSTONE, LUCKY_COLOR, LUCKY_NUMBER, REMEDY, REMEDY_WEEKDAY, SANKRANTI_LABEL } from './lore';
 import { birthPanchangam, masaIndexAt, sunriseNear, tithiNumber, vedicWeekday } from './panchang';
-import { monthlyRatings, yearRating, type DashaAt } from './predict';
+import { monthlyRatings, monthSample, scoreAt, yearRating, type DashaAt } from './predict';
+import * as P from './content-personal';
 
 export const REPORT_YEAR = 2027 as const;
 
@@ -275,9 +275,17 @@ export function buildReport(input: PersonInput): ReportData {
     const idx = (l: Lang): number => LANGS.indexOf(l);
     const lowest = monthly.indexOf(Math.min(...monthly) as 1) + 1;
 
+    // The planetary cause behind this person's weakest month, if there is a real dip with a negative cause.
+    const dipReasons = monthly[lowest - 1]! <= 3 ? scoreAt(cat, monthSample(REPORT_YEAR, lowest - 1), natal, dashaAt).reasons.filter((r) => r.delta < 0).sort((a, b) => a.delta - b.delta) : [];
+    const dip = dipReasons[0];
+    const causeKey = dip && dip.key in P.CAUTION_CAUSE ? (dip.key as keyof typeof P.CAUTION_CAUSE) : null;
+
     predictions[cat] = {
       rating,
-      summary: all((l) => SUMMARY[cat][tier][idx(l)] as string),
+      summary: all((l) => {
+        const base = SUMMARY[cat][tier][idx(l)] as string;
+        return best.length ? `${base} ${fillText(P.SUMMARY_WINDOW[worst.length ? 'both' : 'bestOnly'][idx(l)] as string, { months: monthRanges(best, l), pause: monthRanges(worst, l) })}` : base;
+      }),
       points: [
         {
           title: all((l) => POINT_TITLES.planet[idx(l)] as string),
@@ -300,9 +308,13 @@ export function buildReport(input: PersonInput): ReportData {
       ],
       caution: all((l) => {
         const base = CAUTION[cat][idx(l)] as string;
-        return worst.length || rating <= 2
-          ? `${base} ${fillText(TIMING.careIn[idx(l)] as string, { month: monthLongName(lowest, l) })}`
-          : base;
+        if (!causeKey) return base;
+        const cause = fillText(P.CAUTION_CAUSE[causeKey][idx(l)] as string, {
+          area: AREA[cat][idx(l)] as string,
+          month: monthLongName(lowest, l),
+          antar: dip?.planet ? PLANET_NAMES[dip.planet][l] : '',
+        });
+        return `${cause} ${base}`;
       }),
       monthly,
     };
@@ -367,11 +379,8 @@ export function buildReport(input: PersonInput): ReportData {
   const ugadiDate = ugadi?.date ?? `${REPORT_YEAR}-04-07`;
   const rajaPlanets: PlanetKey[] = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
   const raja = rajaPlanets[new Date(`${ugadiDate}T12:00:00Z`).getUTCDay()] ?? 'sun';
-  const table = rashiPhalaTable as unknown as Record<string, Omit<RashiPhala, 'isPlaceholder'> | null>;
-  const real = table[SIGN_KEYS[moonSign]!];
-  const rashiPhala: RashiPhala = real
-    ? { ...real, isPlaceholder: false }
-    : { aadayam: 8, vyayam: 11, rajapujyam: 4, avamanam: 3, isPlaceholder: true };
+  // From the printed-Panchangam table, or null (never a default number); see rashi-phala.ts.
+  const rashiPhala = rashiPhalaFor(SIGN_KEYS[moonSign]!);
 
   return {
     meta: {

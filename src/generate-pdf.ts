@@ -2,11 +2,12 @@
  * Standalone PDF generator for the 2027 Panchangam report.
  *
  *   tsx src/generate-pdf.ts --lang=en|te|hi|ta|all [--data=path.json] [--out=dir]
- *                           [--fonts=embedded|google] [--chart=south|north] [--html]
+ *                           [--fonts=embedded|google] [--chart=south|north] [--html] [--personalize]
  *
  * No database, auth or payment code lives here: it only turns a `ReportData` JSON into PDFs.
  * The same functions are exported so a future API layer can call `generateReportPdf()` directly.
  */
+import { personalizeReport } from './engine/personalize';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -206,6 +207,7 @@ interface CliOptions {
   outDir: string;
   render: RenderOptions;
   writeHtml: boolean;
+  personalize: boolean;
 }
 
 function parseArgs(argv: string[]): CliOptions {
@@ -232,6 +234,7 @@ function parseArgs(argv: string[]): CliOptions {
       ...(flag('as-of') ? { asOf: flag('as-of') as string } : {}),
     },
     writeHtml: argv.includes('--html'),
+    personalize: argv.includes('--personalize'),
   };
 }
 
@@ -251,7 +254,13 @@ async function main(): Promise<void> {
   try {
     for (const lang of cli.langs) {
       const started = Date.now();
-      const result = await generateReportPdf(browser, data, lang, cli.render);
+      let input = data;
+      if (cli.personalize) {
+        const done = await personalizeReport(data, lang);
+        input = done.data;
+        console.log(`    personalize [${lang}] areas=${done.report.areas} months=${done.report.months}${done.report.notes.length ? ` (${done.report.notes.length} notes)` : ''}`);
+      }
+      const result = await generateReportPdf(browser, input, lang, cli.render);
       const file = path.join(cli.outDir, `report-${lang}.pdf`);
       await writeFile(file, result.pdf);
       if (cli.writeHtml) await writeFile(path.join(cli.outDir, `report-${lang}.html`), result.html);

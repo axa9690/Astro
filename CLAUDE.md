@@ -53,7 +53,7 @@ Strict TS, no `any`, small pure functions, no globals. Validate input at the edg
 ## Content rules
 - Blessing (ॐ, गुरुभ्यो नमः, Lalitha slokam, 2 lines) is fixed Devanagari for every language, set in `i18n.ts` (`BLESSING`). Never translate or alter it.
 - Love/intimacy section is shown only if the person is 21+ (`ADULT_AGE` in `astro.ts`). Under 21 it is omitted and the page count stays 7. Test with `--as-of=YYYY-MM-DD`. Keep the tone tasteful, non-explicit.
-- Rashi Phala (Aadayam/Vyayam/Raja Pujyam/Avamanam) values are PLACEHOLDERS (`isPlaceholder: true`) until real Ugadi Panchangam figures are supplied. The PDF no longer prints a footnote saying so (removed on request), so do not ship to customers until real figures are in `rashi-phala-2027.json`.
+- Rashi Phala (Aadayam/Vyayam/Raja Pujyam/Avamanam) comes from `src/data/rashi-phala-2027.json` (Plavanga, one entry per Moon sign: `mesha … meena`), read by `src/engine/rashi-phala.ts` (`rashiPhalaFor`). There are NO default numbers. All 12 entries are `null` until real Ugadi Panchangam figures are pasted in; then set `verified: true` and `source`. A missing entry logs a warning and page 2 leaves the Rashi Phala block out (`YearInfo.rashiPhala` is `null`); `RASHI_PHALA_STRICT=1` makes it throw instead (use in production). Values must be integers 0-14. Test: `npx tsx src/engine/check-rashi.ts`. Do not ship to customers until the real figures are in.
 - Each outlook category has `monthly` ratings (12 values, 1–5); best months = rated 4+. Ratings are internal: they drive page 3's heat strip, the "Best months" chips and "Watch out", but pages 4-6 never print `X/5` or dots.
 
 ## Using it as a module
@@ -78,7 +78,7 @@ Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data
 - Chart accuracy: Lahiri ayanamsa (linear model), mean node for Rahu, Moon/planets from astronomy-engine. Verify with `npm run check:engine` after touching `src/engine`.
 - Predictions are rule-based from transits (Moon-based gochara) and dasha; text lives in `content.ts`. All te/hi/ta text is AI-drafted and needs native review.
 - Festival dates use tithi at a fixed Hyderabad reference (sunrise/midday/evening/night per festival); verify against a printed Panchangam before shipping.
-- Rashi Phala stays a flagged placeholder until `src/data/rashi-phala-2027.json` is filled with real Ugadi Panchangam values (one entry per Moon sign).
+- Rashi Phala: see Content rules (empty lookup until real values are filled in; block omitted from page 2 meanwhile).
 - Person names and places are printed as typed in every language (no transliteration yet).
 
 ## Predictions: cause, effect, timing (pages 3-7)
@@ -92,3 +92,10 @@ Entry point `src/index.ts` (package `main`/`exports`). `renderPanchangamPdf(data
 
 ## City search
 `GET /api/places?q=` (own limit 240/min per address) searches an offline index of ~197k places (country-state-city + all-the-cities + cities.json + `src/data/places-extra.json`), built at server start (~5 s, ~460 MB). Results carry `placeName` (<= 36 chars), latitude, longitude and IANA time zone (tz-lookup); the website fills the form from them. Villages missing from the index use the manual coordinates fields. Add missing towns to `places-extra.json`.
+
+## Advice wording and optional LLM personalization (pages 4-6)
+- Deterministic advice (`content-personal.ts`, composed in `area-insight.ts` and `build-report.ts`) varies with the running Mahadasha (`DASHA_DO`), the strength of the key house lord (`LORD_ADVICE` strong/steady/tested from dignity and house), the strongest and quietest months (`SUMMARY_WINDOW`) and the planet behind the weakest month (`CAUTION_CAUSE`). Ratings are unchanged.
+- `src/engine/personalize.ts` is an optional LLM rewrite of those texts. OFF by default. Env only: `PERSONALIZE_PROVIDER=gemini|openai`, `GEMINI_API_KEY` or `OPENAI_API_KEY`, `PERSONALIZE_MODEL` (required, no default), `PERSONALIZE_TIMEOUT_MS`. Keys are never logged or put in a URL/body. Wired in `handleReport` (PDF path only, not `format=summary`) and as `--personalize` in the CLI.
+- Privacy: the prompt carries computed chart facts only (signs, houses, dignities, dasha, transit dates, month strength words, the deterministic drafts, quiz concern). Never name, contact, place, birth date or time. Under 21: love is not sent and romance wording is rejected.
+- Every reply is checked (JSON shape, length, target script, no markup/symbols/non-Latin digits/`X/5`, every number must appear in the facts, month notes distinct, at most 3 highlight markers). A failed check or failed call keeps the deterministic text for that block. Only the requested language is replaced. The model never changes ratings, dates, Page 3 or Rashi Phala.
+- See the prompts: `npm run prompt:show -- --lang=en`. Tests with a fake model: `npm run check:personalize` (no live API call). Spot-check live output for astrology claims and have te/hi/ta reviewed by a native reader.

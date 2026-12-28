@@ -469,12 +469,15 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
   const glance = {
     heading: labels.yearAtGlance,
     rashiLine: fill(labels.rashiLine, { rashi: signLabel(SIGN_KEYS[moonIdx] ?? 'mesha', lang) }),
-    bars: [
-      bar(labels.aadayam, rp.aadayam, 'good'),
-      bar(labels.vyayam, rp.vyayam, 'cost'),
-      bar(labels.rajapujyam, rp.rajapujyam, 'honour'),
-      bar(labels.avamanam, rp.avamanam, 'warn'),
-    ],
+    // Empty when no printed-Panchangam value is configured for this Moon sign; the template then drops the card.
+    bars: rp
+      ? [
+          bar(labels.aadayam, rp.aadayam, 'good'),
+          bar(labels.vyayam, rp.vyayam, 'cost'),
+          bar(labels.rajapujyam, rp.rajapujyam, 'honour'),
+          bar(labels.avamanam, rp.avamanam, 'warn'),
+        ]
+      : [],
   };
 
   // ── 12-month strip and notes ──

@@ -123,7 +123,8 @@ export interface YearInfo {
   raja: PlanetKey;
   /** One-sentence theme for the native's year. */
   theme: LocalizedText;
-  rashiPhala: RashiPhala;
+  /** `null` when no printed-Panchangam value is configured for this Moon sign; page 2 then omits the block. */
+  rashiPhala: RashiPhala | null;
 }
 
 /** The four numbers the Ugadi Panchangam prints for each Moon sign. */
@@ -136,8 +137,6 @@ export interface RashiPhala {
   rajapujyam: number;
   /** Avamanam: disrespect or setbacks. */
   avamanam: number;
-  /** True while the values are samples; the PDF then says so. Set false once taken from the Ugadi Panchangam. */
-  isPlaceholder: boolean;
 }
 
 export interface TransitSegment {
@@ -358,8 +357,10 @@ export function validateReport(data: ReportData): void {
   }
   if (data.monthThemes.length !== 12) problems.push('monthThemes must have exactly 12 entries');
   const rp = data.year.rashiPhala;
-  for (const [k, v] of Object.entries({ aadayam: rp.aadayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
-    if (!Number.isFinite(v) || v < 0 || v > 14) problems.push(`year.rashiPhala.${k} must be a number from 0 to 14`);
+  if (rp) {
+    for (const [k, v] of Object.entries({ aadayam: rp.aadayam, vyayam: rp.vyayam, rajapujyam: rp.rajapujyam, avamanam: rp.avamanam })) {
+      if (!Number.isFinite(v) || v < 0 || v > 14) problems.push(`year.rashiPhala.${k} must be a number from 0 to 14`);
+    }
   }
 
   const pers = data.personal;

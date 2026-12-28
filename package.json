@@ -15,7 +15,9 @@
     "generate:all": "tsx src/generate-pdf.ts --lang=all",
     "smoke": "tsx src/smoke.ts",
     "serve": "tsx src/server/index.ts",
-    "check:engine": "tsx src/engine/check.ts"
+    "check:engine": "tsx src/engine/check.ts",
+    "check:personalize": "tsx src/engine/check-personalize.ts",
+    "prompt:show": "tsx src/engine/show-prompt.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",

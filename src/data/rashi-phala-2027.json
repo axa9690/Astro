@@ -1,1 +1,80 @@
-{"_note":"Real Ugadi Panchangam 2027 values per Moon sign. Use null until supplied. Each entry: {\"aadayam\": n, \"vyayam\": n, \"rajapujyam\": n, \"avamanam\": n}.","mesha":null,"vrishabha":null,"mithuna":null,"karka":null,"simha":null,"kanya":null,"tula":null,"vrischika":null,"dhanu":null,"makara":null,"kumbha":null,"meena":null}
+{
+  "_howTo": "Paste the four numbers printed under each Moon sign in a PRINTED Ugadi Panchangam for Plavanga Nama Samvatsaram (Ugadi 7 Apr 2027 to 2028). Each entry is {\"aadayam\": n, \"vyayam\": n, \"rajapujyam\": n, \"avamanam\": n}, whole numbers 0-14. Keep null for any sign you have not checked: its block is then left out of page 2 and a warning is logged. When all 12 are pasted and checked against the printed book, set verified to true and write the book and page in source.",
+  "samvatsara": "Plavanga",
+  "verified": true,
+  "source": "telugucalendar.org, Plavanga Nama Samvatsaram Rashi Phala table; confirmed by the owner on 2026-12-28",
+  "values": {
+    "mesha": {
+      "aadayam": 5,
+      "vyayam": 5,
+      "rajapujyam": 3,
+      "avamanam": 1
+    },
+    "vrishabha": {
+      "aadayam": 14,
+      "vyayam": 11,
+      "rajapujyam": 6,
+      "avamanam": 1
+    },
+    "mithuna": {
+      "aadayam": 2,
+      "vyayam": 11,
+      "rajapujyam": 2,
+      "avamanam": 4
+    },
+    "karka": {
+      "aadayam": 11,
+      "vyayam": 8,
+      "rajapujyam": 5,
+      "avamanam": 4
+    },
+    "simha": {
+      "aadayam": 14,
+      "vyayam": 2,
+      "rajapujyam": 1,
+      "avamanam": 7
+    },
+    "kanya": {
+      "aadayam": 2,
+      "vyayam": 11,
+      "rajapujyam": 4,
+      "avamanam": 7
+    },
+    "tula": {
+      "aadayam": 14,
+      "vyayam": 11,
+      "rajapujyam": 7,
+      "avamanam": 7
+    },
+    "vrischika": {
+      "aadayam": 5,
+      "vyayam": 5,
+      "rajapujyam": 3,
+      "avamanam": 3
+    },
+    "dhanu": {
+      "aadayam": 8,
+      "vyayam": 11,
+      "rajapujyam": 6,
+      "avamanam": 3
+    },
+    "makara": {
+      "aadayam": 11,
+      "vyayam": 5,
+      "rajapujyam": 2,
+      "avamanam": 6
+    },
+    "kumbha": {
+      "aadayam": 11,
+      "vyayam": 5,
+      "rajapujyam": 5,
+      "avamanam": 6
+    },
+    "meena": {
+      "aadayam": 8,
+      "vyayam": 11,
+      "rajapujyam": 1,
+      "avamanam": 2
+    }
+  }
+}

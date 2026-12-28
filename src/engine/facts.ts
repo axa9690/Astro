@@ -244,7 +244,7 @@ interface NotePiece {
 }
 
 /** Per-language size limits (characters), so every note fits its box on page 6. */
-const NOTE_CAP: Record<Lang, number> = { en: 560, te: 540, hi: 560, ta: 430 };
+export const NOTE_CAP: Record<Lang, number> = { en: 560, te: 540, hi: 560, ta: 430 };
 
 export function monthNotes(inp: FactsInput): LocalizedText[] {
   const overall = (m0: number): Rating => {

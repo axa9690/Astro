@@ -16,6 +16,7 @@ import { LANGS, type AreaInsight, type Lang, type LocalizedText, type OutlookCat
 import { AREA, type Row } from './content';
 import * as A from './content-area';
 import * as C from './content-facts';
+import * as P from './content-personal';
 import { monthRanges as monthRangesText, type FactsInput } from './facts';
 
 /** Houses (from the lagna) and natural significators each area is read through. */
@@ -67,7 +68,8 @@ export function areaInsight(cat: OutlookCategory, inp: FactsInput, ctx: InsightC
   const houseVars = (h: number, lang: Lang): Record<string, string> => ({
     house: row(C.LAGNA_HOUSE, lang, { n: h }),
     houseLoc: row(C.LAGNA_HOUSE_LOC, lang, { n: h }),
-    topic: row(A.HOUSE_TOPIC[h]!, lang),
+    // Only the houses the engine reads for an area have a topic phrase; the lord's own house may be any house.
+    topic: A.HOUSE_TOPIC[h] ? row(A.HOUSE_TOPIC[h], lang) : '',
   });
 
   // ── foundation ──
@@ -226,7 +228,11 @@ export function areaInsight(cat: OutlookCategory, inp: FactsInput, ctx: InsightC
 
   // ── guidance ──
   const lord0 = lordOf(spec.houses[0]!);
-  const strongBase = toneOfHouse(planetHouse(lord0)) !== 'hard' && dignityOf(lord0, ctx.natalSigns[lord0]) !== 'debilitated';
+  // 'tested' = lord in a hard house or debilitated; 'strong' = own or exalted, or in a supportive house; otherwise 'steady'.
+  const lordDignity = dignityOf(lord0, ctx.natalSigns[lord0]);
+  const lordTone = toneOfHouse(planetHouse(lord0));
+  const lordClass: 'strong' | 'steady' | 'tested' =
+    lordDignity === 'debilitated' || lordTone === 'hard' ? 'tested' : lordDignity === 'exalted' || lordDignity === 'own' || lordTone === 'strong' ? 'strong' : 'steady';
   const monthly = inp.predictions[cat].monthly;
   const good = monthly.flatMap((r, i) => (r >= 4 ? [i + 1] : []));
   const top = Math.max(...monthly);
@@ -236,16 +242,24 @@ export function areaInsight(cat: OutlookCategory, inp: FactsInput, ctx: InsightC
   const label = isFocus && ctx.quiz?.decision ? C.DECISION_LABEL[cat]?.[ctx.quiz.decision] : undefined;
   const ranges = (months: number[], l: Lang): string => monthRangesText(months, l);
 
-  const first: LocalizedText = label
+  // Every line below depends on this person's own chart: their best and weakest months, the running Mahadasha and the strength of the area's house lord.
+  const maha = inp.dasha.mahadasha;
+  const areaNoun = (l: Lang): string => row(AREA[cat], l);
+  const dashaDo = all((l) => row(P.DASHA_DO[maha], l, { maha: PLANET_NAMES[maha][l], area: areaNoun(l) }));
+  const lordAdvice = all((l) => row(P.LORD_ADVICE[cat][lordClass], l, { lord: PLANET_NAMES[lord0][l], ...houseVars(spec.houses[0]!, l), lordHouseLoc: houseVars(planetHouse(lord0), l).houseLoc ?? '' }));
+  const focusStep: LocalizedText | null = label
     ? all((l) =>
         row(A.GUIDE_FOCUS, l, {
           label: row(label, l),
-          act: ranges(act, l),
+          act: act.length === 12 ? row(P.ALL_YEAR, l) : ranges(act, l),
           pause: low.length ? ranges(low, l) : row(C.PAUSE_FALLBACK, l),
         }),
       )
-    : all((l) => row(C.DEFAULT_STEP[cat], l));
-  const guidanceAll: LocalizedText[] = [first, all((l) => row(A.GUIDE_COND[cat][strongBase ? 'strong' : 'hard'], l)), all((l) => row(C.CONTROL[cat], l))];
+    : null;
+  // The summary above already names the strongest and quietest months. The first line is the one a short card keeps:
+  // the decision step when this is the person's concern, else the Mahadasha habit.
+  const control = all((l) => row(C.CONTROL[cat], l));
+  const guidanceAll: LocalizedText[] = focusStep ? [focusStep, dashaDo, lordAdvice, control] : [dashaDo, lordAdvice, control];
 
   // Most important first: the view model keeps the first two of each block when a page has to hold three cards.
   return { foundation: foundationAll, timing: timingAll.slice(0, 3), guidance: guidanceAll };

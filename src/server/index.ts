@@ -17,6 +17,7 @@ import { buildReport, validatePersonInput, type PersonInput, type QuizAnswers } 
 import { detectChartStyle } from '../engine/chart-style';
 import { summarize } from '../engine/summary';
 import { searchPlaces, warmPlaces } from '../engine/places';
+import { personalizeReport } from '../engine/personalize';
 import { LANGS, validateReport, type Lang } from '../types/report';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -176,7 +177,19 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, url: URL)
   if (url.searchParams.get('format') === 'json') return sendJson(res, 200, data);
   if (url.searchParams.get('format') === 'summary') return sendJson(res, 200, summarize(data));
 
-  const result = await withSlot(async () => generateReportPdf(await getBrowser(), data, lang));
+  // Optional LLM rewrite of pages 4-6 (off unless PERSONALIZE_PROVIDER is set). Any failure keeps the deterministic text.
+  let final = data;
+  try {
+    const done = await personalizeReport(data, lang);
+    validateReport(done.data);
+    final = done.data;
+    if (done.report.areas !== 'deterministic' || done.report.months !== 'deterministic' || done.report.notes.length) {
+      console.warn(`personalize: areas=${done.report.areas} months=${done.report.months} notes=${done.report.notes.length}`); // no personal data in logs
+    }
+  } catch {
+    console.warn('personalize: failed, using deterministic text');
+  }
+  const result = await withSlot(async () => generateReportPdf(await getBrowser(), final, lang));
   if (result.warnings.length) console.warn('render warnings:', result.warnings.length); // no personal data in logs
   send(res, 200, result.pdf, {
     'content-type': 'application/pdf',
