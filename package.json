@@ -19,6 +19,7 @@
     "check:personalize": "tsx src/engine/check-personalize.ts",
     "check:payments": "tsx src/server/check-payments.ts",
     "check:checkout": "tsx src/server/check-checkout.ts",
+    "check:pages": "tsx src/server/check-pages.ts",
     "prompt:show": "tsx src/engine/show-prompt.ts"
   },
   "dependencies": {

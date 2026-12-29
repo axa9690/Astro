@@ -5,6 +5,7 @@
  *   POST /api/report         → application/pdf   (JSON body: person details + language)
  *   POST /api/report?format=json → the computed ReportData (debugging)
  *
+ *   GET  /terms /privacy /contact   → compliance pages (./pages.ts, src/site/pages/)
  *   GET  /api/checkout-config   → { paymentsEnabled, priceInr, mode }   (public facts only)
  *   POST /api/validate-coupon   → { valid, token? }                      (100%-off codes, server-side only)
  *   POST /api/create-order      → { bypassed, token } or { order_id, payment_session_id }
@@ -30,6 +31,7 @@ import {
   PaymentError, cleanPhone, couponValid, createCashfreeOrder, describeWebhook, detailsHash, issueToken, loadPaymentsConfig,
   orderPaidFor, orderStatus, tokenValid, webhookSignatureValid, type FetchLike, type PaymentsConfig,
 } from './payments';
+import { loadBusiness, loadPages, type Business } from './pages';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 16 * 1024;
@@ -55,8 +57,7 @@ async function siteAssets(): Promise<Map<string, { file: string; type: string }>
   const map = new Map<string, { file: string; type: string }>();
   for (const name of await readdir(SITE)) {
     const ext = path.extname(name);
-    if (name === 'index.html') map.set('/', { file: path.join(SITE, name), type: TYPES['.html']! });
-    else if (['.css', '.js', '.json', '.png'].includes(ext)) map.set(`/${name}`, { file: path.join(SITE, name), type: TYPES[ext]! });
+    if (['.css', '.js', '.json', '.png'].includes(ext)) map.set(`/${name}`, { file: path.join(SITE, name), type: TYPES[ext]! });
   }
   for (const name of await readdir(path.join(SITE, 'fonts'))) {
     if (name.endsWith('.woff2')) map.set(`/fonts/${name}`, { file: path.join(SITE, 'fonts', name), type: TYPES['.woff2']! });
@@ -331,12 +332,16 @@ export interface AppOptions {
   payments?: PaymentsConfig;
   /** For tests: replaces the network call to Cashfree. */
   fetchImpl?: FetchLike;
+  /** Business details shown on the legal pages. Default: src/server/business.json (+ SUPPORT_EMAIL). */
+  business?: Business;
 }
 
 export function createApp(opts: AppOptions = {}): ReturnType<typeof createServer> {
   let formHtml: Promise<string> | null = null;
   let places: Promise<string> | null = null;
   const assets = siteAssets();
+  const pages = (async () => loadPages(SITE, opts.business ?? (await loadBusiness(path.join(HERE, 'business.json')))))();
+  pages.catch(() => undefined); // a bad business.json is reported on the first page request, not as an unhandled rejection
   const svc: Services = { payments: opts.payments ?? loadPaymentsConfig(), fetchImpl: opts.fetchImpl ?? ((u, i) => fetch(u, i) as ReturnType<FetchLike>) };
   const csp = siteCsp(svc.payments.enabled);
   return createServer((req, res) => {
@@ -344,6 +349,10 @@ export function createApp(opts: AppOptions = {}): ReturnType<typeof createServer
       try {
         const url = new URL(req.url ?? '/', 'http://localhost');
         if (req.method === 'GET' || req.method === 'HEAD') {
+          // the quiz page and the four legal pages (a trailing slash is tolerated)
+          const pagePath = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+          const page = (await pages).get(pagePath);
+          if (page !== undefined) return send(res, 200, page, { 'content-type': TYPES['.html']!, 'content-security-policy': csp });
           const hit = (await assets).get(url.pathname);
           if (hit) {
             const cacheable = hit.type === TYPES['.woff2'] || hit.type === TYPES['.png'];
@@ -413,6 +422,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     /* no .env file: fine */
   }
   const payments = loadPaymentsConfig(); // throws a plain message when payments are on but something is missing
+  const business = await loadBusiness(path.join(HERE, 'business.json'));
+  if (!business.supportEmail) {
+    if (payments.enabled) throw new Error('SUPPORT_EMAIL is required when payments are on (Cashfree reviews the Contact page). Set it in .env or Cloud Run.');
+    console.warn('Warning: SUPPORT_EMAIL is not set, so the Contact page shows a placeholder.');
+  }
   console.log(
     payments.enabled
       ? `Payments: ON (Cashfree ${payments.env}, INR ${payments.priceInr.toFixed(2)}, ${payments.coupons.length} coupon code(s))`
@@ -420,7 +434,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   );
   const port = Number(process.env['PORT'] ?? 3000);
   const host = process.env['HOST'] ?? '127.0.0.1';
-  const server = createApp({ payments });
+  const server = createApp({ payments, business });
   server.listen(port, host, () => console.log(`Panchangam report server: http://${host}:${port}`));
   setTimeout(() => console.log(`City index ready: ${warmPlaces()} places`), 50);
   const stop = (): void => {

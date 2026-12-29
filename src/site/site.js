@@ -575,7 +575,11 @@ function checkoutPanel(body) {
 
   refresh();
   if (paying) loadCashfree().catch(() => {}); // warm up, so the redirect is quick
-  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), msg].filter(Boolean));
+  // Shown only when money is involved. The links open in a new tab so the quiz result stays on screen.
+  const terms = paying ? h('p', { class: 'co-terms' }, 'By paying you agree to our ',
+    h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ',
+    h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.') : null;
+  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), terms, msg].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
 }
