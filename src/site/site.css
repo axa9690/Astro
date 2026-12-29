@@ -200,6 +200,7 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
   .foot-links { display: grid; grid-template-columns: 1fr 1fr; max-width: 360px; margin-inline: auto; }
   .foot-links a { justify-content: center; padding: 8px 6px; }
   .foot-links a + a { border-left: 0; }
+  .foot-links a:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* ── larger screens ── */
@@ -252,6 +253,9 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
 .checkout { max-width: 440px; margin: 22px auto 0; text-align: center; }
 .co-price { font: 500 1.05rem/1.4 var(--ui); color: var(--cream); margin-bottom: 14px; }
 .co-price.struck strong { text-decoration: line-through; opacity: .55; }
+.co-list { color: var(--muted); font-size: 1rem; margin-right: 2px; }
+.co-tag { display: inline-block; margin-left: 10px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font: 600 .68rem/1.4 var(--caps); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-bright); vertical-align: middle; }
+.co-price.struck .co-tag, .co-price.struck .co-list { display: none; }
 .co-price strong { color: var(--yellow); font-weight: 700; font-size: 1.25rem; }
 .co-coupon, .co-phone { text-align: left; margin-bottom: 14px; }
 .co-coupon label, .co-phone label { display: block; margin: 0 0 6px; font: 600 12px/1.2 var(--caps); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); }

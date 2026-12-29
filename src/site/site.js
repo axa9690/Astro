@@ -81,7 +81,7 @@ function paintBackground() {
 }
 
 // ── state ──
-const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, mode: 'sandbox' }, paidOrder: null };
+const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, listPriceInr: 0, mode: 'sandbox' }, paidOrder: null };
 
 const SHORT = { career: 'your career', finances: 'money', love: 'love', health: 'your health', family: 'your family' };
 const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
@@ -493,7 +493,12 @@ function checkoutPanel(body) {
   let busy = false;
 
   const main = h('button', { class: 'btn', type: 'button' });
-  const price = paying ? h('p', { class: 'co-price' }, 'Full 7-page report: ', h('strong', {}, rupees(cfg.priceInr))) : null;
+  // Launch price: the regular price is struck through (display only; the server decides what is charged).
+  const showList = paying && cfg.listPriceInr > cfg.priceInr;
+  const price = paying ? h('p', { class: 'co-price' }, 'Full 7-page report: ',
+    showList ? h('s', { class: 'co-list' }, rupees(cfg.listPriceInr)) : null, showList ? ' ' : null,
+    h('strong', {}, rupees(cfg.priceInr)),
+    showList ? h('span', { class: 'co-tag' }, 'Launch price') : null) : null;
   const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Enter code', 'aria-label': 'Coupon code' });
   const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, 'Apply');
   const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: '10-digit mobile number', 'aria-label': 'Mobile number for the payment receipt', value: body.contact?.phone ?? '' });

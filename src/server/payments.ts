@@ -21,9 +21,26 @@ const PAID_CACHE_MS = 10 * 60 * 1000;
 
 export type CashfreeEnv = keyof typeof BASES;
 
+/** Launch price and the regular price it is shown against (rupees). The charge always comes from REPORT_PRICE_INR / this default. */
+export const DEFAULT_PRICE_INR = 99;
+export const DEFAULT_LIST_PRICE_INR = 199;
+
+/** Unset: show the default regular price only when it is higher than the real price. "0": show none. Anything else must be higher than the price. */
+function listPrice(raw: string | undefined, price: number): number {
+  const v = (raw ?? '').trim();
+  if (!v) return DEFAULT_LIST_PRICE_INR > price ? DEFAULT_LIST_PRICE_INR : 0;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || Math.round(n * 100) !== n * 100) throw new Error('REPORT_LIST_PRICE_INR must be a number with at most 2 decimals (0 hides it)');
+  if (n !== 0 && n <= price) throw new Error('REPORT_LIST_PRICE_INR must be higher than REPORT_PRICE_INR (or 0 to hide it)');
+  return n;
+}
+
 export interface PaymentsConfig {
   enabled: boolean;
+  /** What the customer is charged (launch price). */
   priceInr: number;
+  /** The regular price shown struck through next to the launch price, for display only. 0 = show none. */
+  listPriceInr: number;
   env: CashfreeEnv;
   appId: string;
   secretKey: string;
@@ -57,7 +74,7 @@ export function loadPaymentsConfig(env: NodeJS.ProcessEnv = process.env): Paymen
   const secretKey = (env['CASHFREE_SECRET_KEY'] ?? '').trim();
   const cfEnv = (env['CASHFREE_ENV'] ?? 'sandbox').trim().toLowerCase();
   if (cfEnv !== 'sandbox' && cfEnv !== 'production') throw new Error('CASHFREE_ENV must be sandbox or production');
-  const priceInr = Number((env['REPORT_PRICE_INR'] ?? '').trim() || '0');
+  const priceInr = Number((env['REPORT_PRICE_INR'] ?? '').trim() || (enabled ? String(DEFAULT_PRICE_INR) : '0'));
   const baseUrl = (env['PUBLIC_BASE_URL'] ?? '').trim().replace(/\/+$/, '') || undefined;
 
   if (enabled) {
@@ -70,6 +87,7 @@ export function loadPaymentsConfig(env: NodeJS.ProcessEnv = process.env): Paymen
       throw new Error('CASHFREE_ENV=production needs PUBLIC_BASE_URL starting with https://');
     }
   }
+  const listPriceInr = enabled ? listPrice(env['REPORT_LIST_PRICE_INR'], priceInr) : 0;
   if (baseUrl && !/^https?:\/\/[^\s/]+$/.test(baseUrl)) throw new Error('PUBLIC_BASE_URL must look like https://example.com (no path)');
 
   // A stable secret matters: it signs tokens and the details hash that is stored on paid orders.
@@ -79,7 +97,7 @@ export function loadPaymentsConfig(env: NodeJS.ProcessEnv = process.env): Paymen
   else if (secretKey) tokenSecret = createHash('sha256').update(`tak-access-v1:${secretKey}`).digest();
   else tokenSecret = randomBytes(32); // free-only mode: tokens last until restart
 
-  return { enabled, priceInr, env: cfEnv, appId, secretKey, coupons, baseUrl, tokenSecret };
+  return { enabled, priceInr, listPriceInr, env: cfEnv, appId, secretKey, coupons, baseUrl, tokenSecret };
 }
 
 // ───────────────────────── small helpers ─────────────────────────

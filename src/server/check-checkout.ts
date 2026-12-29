@@ -79,6 +79,9 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await stubSdk(page, seen);
   await quizToResult(page, app.base);
   const label = ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').trim();
+  const priceText = (await page.locator('.co-price').textContent()) ?? '';
+  check('on: launch price shows 99 with 199 struck through', priceText.includes('199') && priceText.includes('99') && priceText.includes('Launch price') && (await page.locator('.co-price s.co-list').textContent())?.includes('199') === true, priceText);
+  check('on: the charge is the launch price, not the regular price', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('99') && !((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('199'));
   check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('99'), label);
   check('on: coupon box, price and mobile field are shown', (await page.locator('.co-coupon').isVisible()) && (await page.locator('.co-price').isVisible()) && (await page.locator('.co-phone').isVisible()));
   await page.screenshot({ path: '/tmp/pay-result.png', fullPage: true });

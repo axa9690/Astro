@@ -6,7 +6,7 @@
  *   POST /api/report?format=json → the computed ReportData (debugging)
  *
  *   GET  /terms /privacy /contact   → compliance pages (./pages.ts, src/site/pages/)
- *   GET  /api/checkout-config   → { paymentsEnabled, priceInr, mode }   (public facts only)
+ *   GET  /api/checkout-config   → { paymentsEnabled, priceInr, listPriceInr, mode }   (public facts only)
  *   POST /api/validate-coupon   → { valid, token? }                      (100%-off codes, server-side only)
  *   POST /api/create-order      → { bypassed, token } or { order_id, payment_session_id }
  *   GET  /api/verify-order      → { paid, status }                       (asks Cashfree; or checks a free token)
@@ -265,7 +265,7 @@ async function handleReport(svc: Services, req: IncomingMessage, res: ServerResp
 }
 
 // ── payments ──
-const checkoutConfig = (p: PaymentsConfig): unknown => ({ paymentsEnabled: p.enabled, priceInr: p.enabled ? p.priceInr : 0, mode: p.env });
+const checkoutConfig = (p: PaymentsConfig): unknown => ({ paymentsEnabled: p.enabled, priceInr: p.enabled ? p.priceInr : 0, listPriceInr: p.enabled ? p.listPriceInr : 0, mode: p.env });
 
 /** Coupon check on its own, so the page can show "100% discount applied" before the button is pressed. */
 async function handleValidateCoupon(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -429,7 +429,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   console.log(
     payments.enabled
-      ? `Payments: ON (Cashfree ${payments.env}, INR ${payments.priceInr.toFixed(2)}, ${payments.coupons.length} coupon code(s))`
+      ? `Payments: ON (Cashfree ${payments.env}, INR ${payments.priceInr.toFixed(2)}${payments.listPriceInr ? ` against ${payments.listPriceInr.toFixed(2)}` : ''}, ${payments.coupons.length} coupon code(s))`
       : `Payments: OFF (free launch access${payments.coupons.length ? `, ${payments.coupons.length} coupon code(s) set but unused` : ''})`,
   );
   const port = Number(process.env['PORT'] ?? 3000);
