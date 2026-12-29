@@ -20,6 +20,7 @@
     "check:payments": "tsx src/server/check-payments.ts",
     "check:checkout": "tsx src/server/check-checkout.ts",
     "check:pages": "tsx src/server/check-pages.ts",
+    "check:mailer": "tsx src/server/check-mailer.ts",
     "check:i18n": "tsx src/server/check-i18n.ts",
     "check:i18n-ui": "tsx src/server/check-i18n-ui.ts",
     "prompt:show": "tsx src/engine/show-prompt.ts"
@@ -34,11 +35,13 @@
     "cities.json": "^1.1.67",
     "country-state-city": "^3.2.1",
     "handlebars": "^4.7.10",
+    "nodemailer": "^7.0.13",
     "playwright": "^1.66.1",
     "tz-lookup": "^6.1.25"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },

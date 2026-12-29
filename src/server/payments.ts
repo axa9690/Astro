@@ -159,6 +159,16 @@ export function tokenValid(cfg: PaymentsConfig, token: unknown, hash: string | n
   }
 }
 
+/** Why a token was issued ('launch' or 'coupon'). Call it only after `tokenValid` said yes. */
+export function tokenReason(token: string): FreeReason | null {
+  try {
+    const p = JSON.parse(Buffer.from(token.split('.')[0] ?? '', 'base64url').toString('utf8')) as { r?: string };
+    return p.r === 'launch' || p.r === 'coupon' ? p.r : null;
+  } catch {
+    return null;
+  }
+}
+
 // ───────────────────────── Cashfree calls ─────────────────────────
 
 function cashfreeHeaders(cfg: PaymentsConfig): Record<string, string> {

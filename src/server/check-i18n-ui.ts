@@ -88,7 +88,7 @@ async function runQuizToDetails(page: Page): Promise<void> {
   await finishQuiz(page);
 }
 async function fillDetails(page: Page): Promise<void> {
-  await page.fill('#f-name', 'Test Person');
+  await page.fill('#f-name', 'Test Person'); await page.fill('#f-email', 'buyer@example.com');
   await page.click('.seg-btn[data-v="female"]');
   await page.fill('#f-date', '01031988'); await page.fill('#f-time', '06:20');
   await page.fill('#f-place', 'Hyderabad'); await page.waitForSelector('#place-list li'); await page.locator('#place-list li').first().dispatchEvent('mousedown');
@@ -276,6 +276,31 @@ for (const lang of LANGS) {
     if (lang.code === 'en' || sz.n === 'small Android') await page.screenshot({ path: `${SHOTS}/welcome-${lang.code}-${sz.w}x${sz.h}.png` });
     await ctx.close();
   }
+}
+
+// ── 7. the email address is required before anything is requested, in every language ──
+for (const lang of LANGS) {
+  const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
+  const page = await ctx.newPage();
+  const posts: Array<{ url: string; email?: string }> = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/')) { const b = r.postDataJSON() as { contact?: { email?: string } } | null; posts.push({ url: r.url().replace(on.base, ''), email: b?.contact?.email }); } });
+  await page.goto(on.base); await page.waitForSelector('.welcome .btn');
+  await runQuizToDetails(page);
+  await fillDetails(page); await page.fill('#f-email', '');
+  const labelOk = (await page.textContent('label[for="f-email"]') ?? '').trim().length > 0 && (await page.locator('#f-email[required]').count()) === 1;
+  await page.click('form .btn[type="submit"]');
+  await page.waitForSelector('.err:not([hidden])');
+  const emptyMsg = (await page.textContent('.err')) ?? '';
+  check(`email ${lang.code}: the field is labelled and required; an empty one shows the error and sends nothing`, labelOk && posts.length === 0 && emptyMsg.includes((await page.evaluate(async () => (await (await fetch(`/i18n/${document.documentElement.lang}.json`)).json())['err.email'] as string))), emptyMsg + JSON.stringify(posts));
+  check(`email ${lang.code}: the empty field is marked invalid`, (await page.getAttribute('#f-email', 'aria-invalid')) === 'true');
+  await page.fill('#f-email', 'a@example.com,b@example.com'); await page.click('form .btn[type="submit"]');
+  await page.waitForSelector('.err:not([hidden])');
+  check(`email ${lang.code}: a list of addresses is refused and nothing is sent`, posts.length === 0);
+  await page.fill('#f-email', 'buyer@example.com'); await page.click('form .btn[type="submit"]');
+  await page.waitForSelector('.result .tiles', { timeout: 30000 });
+  check(`email ${lang.code}: a valid address goes to the server with the teaser request`, posts.length >= 1 && posts[0]?.url === '/api/report?format=summary' && posts[0]?.email === 'buyer@example.com', JSON.stringify(posts));
+  await ctx.close();
 }
 
 await browser.close(); on.close(); off.close();

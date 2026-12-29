@@ -252,7 +252,7 @@ function renderQuestion(id, index) {
 function captureDraft() {
   if (!document.getElementById('f-name')) return null;
   const v = (id) => document.getElementById(id)?.value ?? '';
-  return { name: v('f-name'), gender: v('f-gender'), date: v('f-date'), time: v('f-time'), place: v('f-place'), lat: v('f-lat'), lon: v('f-lon'), tz: v('f-tz'), email: v('f-email'), phone: v('f-phone'), advOpen: document.querySelector('.adv')?.open ?? false };
+  return { name: v('f-name'), gender: v('f-gender'), date: v('f-date'), time: v('f-time'), place: v('f-place'), lat: v('f-lat'), lon: v('f-lon'), tz: v('f-tz'), email: v('f-email'), advOpen: document.querySelector('.adv')?.open ?? false };
 }
 
 function details() {
@@ -284,8 +284,7 @@ function details() {
   const lat = h('input', { id: 'f-lat', name: 'latitude', inputmode: 'decimal', required: true, placeholder: '17.385' });
   const lon = h('input', { id: 'f-lon', name: 'longitude', inputmode: 'decimal', required: true, placeholder: '78.4867' });
   const tz = h('input', { id: 'f-tz', name: 'timeZone', list: 'zones', value: 'Asia/Kolkata', required: true });
-  const email = h('input', { id: 'f-email', name: 'email', type: 'email', autocomplete: 'email' });
-  const phone = h('input', { id: 'f-phone', name: 'phone', type: 'tel', autocomplete: 'tel' });
+  const email = h('input', { id: 'f-email', name: 'email', type: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: '254', required: true, placeholder: 'name@example.com' });
   const zones = h('datalist', { id: 'zones' }, (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Kolkata']).map((z) => h('option', { value: z })));
   // City search: type any town or city; pick one to fill in latitude, longitude and time zone.
   const listbox = h('ul', { class: 'combo', id: 'place-list', role: 'listbox', hidden: true });
@@ -353,18 +352,16 @@ function details() {
     h('div', { class: 'row2' }, h('div', {}, ...field(t('f.dob'), date, t('f.dobHint'))), h('div', {}, ...field(t('f.tob'), time, t('f.tobHint')))),
     h('label', { for: 'f-place' }, t('f.pob')), placeBox, placeNote,
     adv,
-    h('details', { class: 'adv' }, h('summary', {}, t('f.contact')),
-      h('div', { class: 'row2' }, h('div', {}, ...field(t('f.email'), email)), h('div', {}, ...field(t('f.phone'), phone))),
-      h('div', { class: 'hint' }, t('f.contactNote'))),
+    ...field(t('f.email'), email, t('f.emailNote')),
     errBox, h('div', { class: 'actions' }, submit), zones);
   form.addEventListener('input', () => { errBox.hidden = true; });
-  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, genderBox, email, phone }); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, genderBox, email }); });
   const node = h('section', {}, h('h2', { class: 'q-title' }, t('details.title')), h('p', { class: 'q-hint' }, t('details.hint')), art(KOLAM), form);
   // Put back what was typed (language switch, or a server error that sent the person back here).
   const d = state.draft; state.draft = null;
   if (d) {
     name.value = d.name; date.value = d.date; time.value = d.time; place.value = d.place;
-    lat.value = d.lat; lon.value = d.lon; tz.value = d.tz || tz.value; email.value = d.email; phone.value = d.phone;
+    lat.value = d.lat; lon.value = d.lon; tz.value = d.tz || tz.value; email.value = d.email;
     autoFilled = !!(d.place && d.lat && d.lon);
     if (d.gender) genderBtns.find((b) => b.dataset.v === d.gender)?.click();
     adv.open = d.advOpen;
@@ -383,6 +380,9 @@ function compactAnswers() {
     second: pick('second'), practice: pick('practice'),
   };
 }
+
+/** One plain address (the same rule as the server): no spaces, commas, quotes or angle brackets. */
+const validEmailText = (s) => s.length <= 254 && /^[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$/.test(s);
 
 /** "DD/MM/YYYY" -> "YYYY-MM-DD", or '' when it is not a real date between 1900 and today. */
 function parseDob(text) {
@@ -404,6 +404,7 @@ async function submitDetails(f) {
   if (!dob) { problems.push(t('err.dob')); f.date.setAttribute('aria-invalid', 'true'); }
   if (!f.time.value) problems.push(t('err.time'));
   if (!f.place.value.trim()) problems.push(t('err.place'));
+  if (!validEmailText(f.email.value.trim())) { problems.push(t('err.email')); f.email.setAttribute('aria-invalid', 'true'); }
   if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push(t('err.coords'));
   if (problems.length) return fail(f, problems);
 
@@ -411,7 +412,7 @@ async function submitDetails(f) {
     language: lang(), name: f.name.value.trim(), gender: f.gender.value,
     birthDate: dob, birthTime: f.time.value, placeName: f.place.value.trim(),
     latitude: num(f.lat), longitude: num(f.lon), timeZone: f.tz.value.trim(),
-    contact: { email: f.email.value.trim() || undefined, phone: f.phone.value.trim() || undefined },
+    contact: { email: f.email.value.trim() },
     answers: compactAnswers(),
   };
   f.submit.disabled = true;
@@ -471,11 +472,11 @@ const apiErrors = async (res) => {
   return Array.isArray(j.errors) && j.errors.length ? j.errors : [t('err.generic')];
 };
 
-/** Birth details are kept on this device only while the person is away paying, and removed after the download. No contact details. */
+/** Birth details and the email address (so the report can be mailed after the payment) are kept on this device only while the person is away paying, and removed after the download. Never the mobile number. */
 function savePending(body) {
   try {
-    const { contact, ...rest } = body; // eslint-disable-line no-unused-vars
-    localStorage.setItem(PENDING_KEY, JSON.stringify({ t: Date.now(), body: rest }));
+    const { contact, ...rest } = body;
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ t: Date.now(), body: { ...rest, contact: { email: contact?.email } } }));
   } catch { /* storage blocked: the return page will ask for the details again */ }
 }
 function loadPending() {
@@ -528,7 +529,7 @@ function checkoutPanel(body) {
     showList ? h('span', { class: 'co-tag' }, t('co.launch')) : null) : null;
   const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: t('co.codePh'), 'aria-label': t('co.codeAria') });
   const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, t('co.apply'));
-  const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: t('co.phonePh'), 'aria-label': t('co.phoneAria'), value: body.contact?.phone ?? '' });
+  const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: t('co.phonePh'), 'aria-label': t('co.phoneAria') });
   const couponBox = paying ? h('div', { class: 'co-coupon' },
     h('label', { for: 'co-code' }, t('co.haveCoupon')),
     h('div', { class: 'co-row' }, couponInput, applyBtn)) : null;

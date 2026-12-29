@@ -12,7 +12,8 @@
  *   GET  /api/verify-order      → { paid, status }                       (asks Cashfree; or checks a free token)
  *   POST /api/cashfree-webhook  → logs paid orders (signature checked)
  *
- * No database. Nothing from the request is stored or logged; contact details are validated and dropped.
+ * No database. Nothing from the request is stored or logged. The email address is used once, to mail the finished PDF
+ * (../lib/mailer.ts), and is then dropped; the phone number only goes to Cashfree.
  * Payments live in ./payments.ts. With PAYMENTS_ENABLED=false (the default) the PDF is open, as before.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -29,8 +30,9 @@ import { personalizeReport } from '../engine/personalize';
 import { LANGS, validateReport, type Lang } from '../types/report';
 import {
   PaymentError, cleanPhone, couponValid, createCashfreeOrder, describeWebhook, detailsHash, issueToken, loadPaymentsConfig,
-  orderPaidFor, orderStatus, tokenValid, webhookSignatureValid, type FetchLike, type PaymentsConfig,
+  orderPaidFor, orderStatus, tokenReason, tokenValid, webhookSignatureValid, type FetchLike, type PaymentsConfig,
 } from './payments';
+import { createMailer, createSentGuard, loadMailerConfig, validEmail, type Mailer, type SentGuard } from '../lib/mailer';
 import { loadBusiness, loadPages, type Business } from './pages';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -183,7 +185,7 @@ function parseAnswers(raw: unknown): QuizAnswers | undefined {
 }
 
 // ── request → PersonInput (explicit field copy: unknown fields are ignored) ──
-function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
+function parseInput(raw: unknown, opts: { needEmail?: boolean } = {}): { person: PersonInput; lang: Lang; email: string } {
   if (typeof raw !== 'object' || raw === null) throw new HttpError(400, ['Body must be a JSON object']);
   const o = raw as Record<string, unknown>;
   const str = (k: string): string => (typeof o[k] === 'string' ? (o[k] as string) : '');
@@ -212,40 +214,74 @@ function parseInput(raw: unknown): { person: PersonInput; lang: Lang } {
     problems.push(...(e instanceof Error ? e.message.split('\n').slice(1).map((l) => l.replace(/^- /, '')) : []));
   }
   const contact = (typeof o['contact'] === 'object' && o['contact'] !== null ? o['contact'] : {}) as Record<string, unknown>;
-  if (typeof contact['email'] === 'string' && contact['email'] && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(contact['email'])) {
-    problems.push('email: not a valid address');
-  }
+  const emailText = typeof contact['email'] === 'string' ? contact['email'].trim() : '';
+  if (emailText && !validEmail(emailText)) problems.push('email: not a valid address');
+  else if (!emailText && opts.needEmail) problems.push('email: required (the report is also sent to this address)');
   if (typeof contact['phone'] === 'string' && contact['phone'] && !/^[+\d][\d\s().-]{5,19}$/.test(contact['phone'])) {
     problems.push('phone: not a valid number');
   }
   if (problems.length) throw new HttpError(400, problems);
-  return { person, lang: language as Lang };
+  return { person, lang: language as Lang, email: validEmail(emailText) ? emailText : '' };
 }
 
 interface Services {
   payments: PaymentsConfig;
   fetchImpl: FetchLike;
+  mailer: Mailer;
+  sent: SentGuard;
+  /** The support address shown in the email (from business.json / SUPPORT_EMAIL). */
+  supportEmail: () => Promise<string>;
 }
 
-/** Who may get the full report: everyone while payments are off, otherwise a valid free token or a PAID order for these birth details. */
-async function authorized(svc: Services, person: PersonInput, raw: unknown): Promise<boolean> {
-  if (!svc.payments.enabled) return true;
+/** How the visitor got access, for the confirmation line in the email and for the one-email-per-order key. */
+type Access = { kind: 'order'; orderId: string } | { kind: 'coupon' } | { kind: 'launch' };
+
+/** Who may get the full report: everyone while payments are off, otherwise a valid free token or a PAID order for these birth details. Returns how, or null. */
+async function authorized(svc: Services, person: PersonInput, raw: unknown): Promise<Access | null> {
+  if (!svc.payments.enabled) return { kind: 'launch' };
   const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const hash = detailsHash(svc.payments, person);
-  if (typeof o['accessToken'] === 'string' && tokenValid(svc.payments, o['accessToken'], hash)) return true;
-  if (typeof o['orderId'] === 'string') return orderPaidFor(svc.payments, o['orderId'], hash, svc.fetchImpl);
-  return false;
+  if (typeof o['accessToken'] === 'string' && tokenValid(svc.payments, o['accessToken'], hash)) {
+    return { kind: tokenReason(o['accessToken']) === 'launch' ? 'launch' : 'coupon' };
+  }
+  if (typeof o['orderId'] === 'string' && (await orderPaidFor(svc.payments, o['orderId'], hash, svc.fetchImpl))) return { kind: 'order', orderId: o['orderId'] };
+  return null;
+}
+
+/**
+ * Emails the finished PDF. Every way of getting the report (PAID order, coupon, free launch) ends in /api/report, and that is the
+ * only place that has both the birth details and the PDF (there is no database to keep them), so this is where the mail is sent.
+ * It never waits for SMTP and never throws: a mail problem must not stop the download on screen. One mail per order and address
+ * (refreshing the page does not send it again).
+ */
+function mailReport(svc: Services, a: { person: PersonInput; lang: Lang; email: string; access: Access; pdf: Buffer }): void {
+  if (!svc.mailer.enabled || !a.email) return;
+  const base = a.access.kind === 'order' ? `order:${a.access.orderId}` : `free:${detailsHash(svc.payments, a.person)}`;
+  const variant = `${a.email.toLowerCase()}|${a.lang}`;
+  if (!svc.sent.claim(base, variant)) return; // already sent (or being sent) to this address
+  const tag = a.access.kind === 'order' ? `order=${a.access.orderId}` : a.access.kind;
+  void (async () => {
+    try {
+      await svc.mailer.sendReport({ to: a.email, name: a.person.name, lang: a.lang, access: a.access, pdf: a.pdf, supportEmail: await svc.supportEmail() });
+      console.log(`email: sent ${tag}`); // no address or name in the log
+    } catch (e) {
+      svc.sent.release(base, variant); // let a later try send it
+      console.warn(`email: failed ${tag} (${e instanceof Error ? e.message.slice(0, 80).replace(/[\w.+'-]+@[\w.-]+/g, '<address>') : 'error'})`);
+    }
+  })();
 }
 
 async function handleReport(svc: Services, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const raw = await readJson(req);
-  const { person, lang } = parseInput(raw);
   const format = url.searchParams.get('format');
+  // The PDF is also emailed, so it needs a valid address. The teaser and the JSON do not.
+  const { person, lang, email } = parseInput(raw, { needEmail: format === null });
   const data = buildReport(person); // contact is not copied into the report
   validateReport(data);
   if (format === 'summary') return sendJson(res, 200, summarize(data, lang)); // the free teaser, worded in the visitor's language
   // The PDF and the full JSON are the paid product.
-  if (!(await authorized(svc, person, raw))) {
+  const access = await authorized(svc, person, raw);
+  if (!access) {
     return sendJson(res, 402, { errors: ['Payment is needed to get the full report.'], code: 'payment_required' });
   }
   if (format === 'json') return sendJson(res, 200, data);
@@ -264,6 +300,7 @@ async function handleReport(svc: Services, req: IncomingMessage, res: ServerResp
   }
   const result = await withSlot(async () => generateReportPdf(await getBrowser(), final, lang));
   if (result.warnings.length) console.warn('render warnings:', result.warnings.length); // no personal data in logs
+  mailReport(svc, { person, lang, email, access, pdf: Buffer.from(result.pdf) });
   send(res, 200, result.pdf, {
     'content-type': 'application/pdf',
     'content-disposition': `inline; filename="Tara-Astro-Kundli-2027-${lang}.pdf"`,
@@ -276,7 +313,7 @@ const checkoutConfig = (p: PaymentsConfig): unknown => ({ paymentsEnabled: p.ena
 /** Coupon check on its own, so the page can show "100% discount applied" before the button is pressed. */
 async function handleValidateCoupon(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const raw = await readJson(req);
-  const { person } = parseInput(raw);
+  const { person } = parseInput(raw, { needEmail: true });
   const code = (raw as Record<string, unknown>)['coupon'];
   if (!couponValid(svc.payments, code)) return sendJson(res, 200, { valid: false });
   return sendJson(res, 200, { valid: true, token: issueToken(svc.payments, 'coupon', detailsHash(svc.payments, person)) });
@@ -284,7 +321,7 @@ async function handleValidateCoupon(svc: Services, req: IncomingMessage, res: Se
 
 async function handleCreateOrder(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const raw = await readJson(req);
-  const { person } = parseInput(raw); // only valid birth details can be sold
+  const { person } = parseInput(raw, { needEmail: true }); // only valid birth details (and a valid email) can be sold
   const o = raw as Record<string, unknown>;
   const hash = detailsHash(svc.payments, person);
   // 1. launch switch: nobody pays, Cashfree is not called.
@@ -340,15 +377,24 @@ export interface AppOptions {
   fetchImpl?: FetchLike;
   /** Business details shown on the legal pages. Default: src/server/business.json (+ SUPPORT_EMAIL). */
   business?: Business;
+  /** For tests: replaces the Gmail mailer. Default: GMAIL_USER / GMAIL_APP_PASSWORD from the environment (off when unset). */
+  mailer?: Mailer;
 }
 
 export function createApp(opts: AppOptions = {}): ReturnType<typeof createServer> {
   let formHtml: Promise<string> | null = null;
   let places: Promise<string> | null = null;
   const assets = siteAssets();
-  const pages = (async () => loadPages(SITE, opts.business ?? (await loadBusiness(path.join(HERE, 'business.json')))))();
+  const businessP = (async () => opts.business ?? (await loadBusiness(path.join(HERE, 'business.json'))))();
+  const pages = (async () => loadPages(SITE, await businessP))();
   pages.catch(() => undefined); // a bad business.json is reported on the first page request, not as an unhandled rejection
-  const svc: Services = { payments: opts.payments ?? loadPaymentsConfig(), fetchImpl: opts.fetchImpl ?? ((u, i) => fetch(u, i) as ReturnType<FetchLike>) };
+  const svc: Services = {
+    payments: opts.payments ?? loadPaymentsConfig(),
+    fetchImpl: opts.fetchImpl ?? ((u, i) => fetch(u, i) as ReturnType<FetchLike>),
+    mailer: opts.mailer ?? createMailer(loadMailerConfig()),
+    sent: createSentGuard(),
+    supportEmail: async () => { try { return (await businessP).supportEmail; } catch { return ''; } },
+  };
   const csp = siteCsp(svc.payments.enabled);
   return createServer((req, res) => {
     void (async () => {
@@ -438,9 +484,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ? `Payments: ON (Cashfree ${payments.env}, INR ${payments.priceInr.toFixed(2)}${payments.listPriceInr ? ` against ${payments.listPriceInr.toFixed(2)}` : ''}, ${payments.coupons.length} coupon code(s))`
       : `Payments: OFF (free launch access${payments.coupons.length ? `, ${payments.coupons.length} coupon code(s) set but unused` : ''})`,
   );
+  const mailer = createMailer(loadMailerConfig()); // throws on a half-set GMAIL_USER / GMAIL_APP_PASSWORD
+  console.log(mailer.enabled ? 'Email delivery: ON (Gmail SMTP)' : 'Email delivery: OFF (set GMAIL_USER and GMAIL_APP_PASSWORD to email each report)');
   const port = Number(process.env['PORT'] ?? 3000);
   const host = process.env['HOST'] ?? '127.0.0.1';
-  const server = createApp({ payments, business });
+  const server = createApp({ payments, business, mailer });
   server.listen(port, host, () => console.log(`Panchangam report server: http://${host}:${port}`));
   setTimeout(() => console.log(`City index ready: ${warmPlaces()} places`), 50);
   const stop = (): void => {

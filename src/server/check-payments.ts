@@ -93,7 +93,7 @@ async function start(env: Record<string, string>, fake = fakeCashfree()): Promis
   return { base, close: () => server.close(), fake };
 }
 
-const details = { language: 'en', name: 'Test Person', gender: 'female', birthDate: '1988-03-01', birthTime: '06:20', placeName: 'Hyderabad, Telangana', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata' };
+const details = { language: 'en', name: 'Test Person', gender: 'female', birthDate: '1988-03-01', birthTime: '06:20', placeName: 'Hyderabad, Telangana', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata', contact: { email: 'buyer@example.com' } };
 let ipCounter = 0;
 const call = async (base: string, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: Record<string, unknown>; headers: Headers; text: string }> => {
   const res = await fetch(`${base}${path}`, {

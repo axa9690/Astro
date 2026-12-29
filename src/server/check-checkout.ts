@@ -38,7 +38,7 @@ async function quizToResult(page: Page, base: string): Promise<void> {
     await page.waitForTimeout(900);
     await page.evaluate(() => (document.querySelector('.opt:not([aria-checked="true"])') as HTMLElement | null)?.click());
   }
-  await page.fill('#f-name', 'Test Person');
+  await page.fill('#f-name', 'Test Person'); await page.fill('#f-email', 'buyer@example.com');
   await page.click('.seg-btn[data-v="male"]');
   await page.fill('#f-date', '01031988'); await page.fill('#f-time', '06:20');
   await page.fill('#f-place', 'Hyderabad'); await page.waitForSelector('#place-list li'); await page.locator('#place-list li').first().dispatchEvent('mousedown');
@@ -164,7 +164,7 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page4.waitForSelector('.notice h2:has-text("not completed")');
   check('return: an unknown order is not treated as paid', true);
   // direct API access is still closed
-  const r = await fetch(`${app.base}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: 'en', name: 'T', gender: 'male', birthDate: '1988-03-01', birthTime: '06:20', placeName: 'Hyderabad', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata' }) });
+  const r = await fetch(`${app.base}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: 'en', name: 'T', gender: 'male', birthDate: '1988-03-01', birthTime: '06:20', placeName: 'Hyderabad', latitude: 17.385, longitude: 78.4867, timeZone: 'Asia/Kolkata', contact: { email: 'buyer@example.com' } }) });
   check('api: the PDF is still refused without access (402)', r.status === 402);
   await ctx.close(); app.close();
 }
