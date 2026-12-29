@@ -62,6 +62,12 @@ async function siteAssets(): Promise<Map<string, { file: string; type: string }>
   for (const name of await readdir(path.join(SITE, 'fonts'))) {
     if (name.endsWith('.woff2')) map.set(`/fonts/${name}`, { file: path.join(SITE, 'fonts', name), type: TYPES['.woff2']! });
   }
+  // UI dictionaries: /i18n/en.json, te.json, hi.json, ta.json (only these four names)
+  for (const code of LANGS) {
+    const file = path.join(SITE, 'i18n', `${code}.json`);
+    await readFile(file); // fails at start-up, not on first visit, if a dictionary is missing
+    map.set(`/i18n/${code}.json`, { file, type: TYPES['.json']! });
+  }
   return map;
 }
 
@@ -237,7 +243,7 @@ async function handleReport(svc: Services, req: IncomingMessage, res: ServerResp
   const format = url.searchParams.get('format');
   const data = buildReport(person); // contact is not copied into the report
   validateReport(data);
-  if (format === 'summary') return sendJson(res, 200, summarize(data)); // the free teaser
+  if (format === 'summary') return sendJson(res, 200, summarize(data, lang)); // the free teaser, worded in the visitor's language
   // The PDF and the full JSON are the paid product.
   if (!(await authorized(svc, person, raw))) {
     return sendJson(res, 402, { errors: ['Payment is needed to get the full report.'], code: 'payment_required' });

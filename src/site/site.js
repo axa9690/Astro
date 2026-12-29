@@ -1,5 +1,7 @@
 // Quiz site: adaptive questions, then the details form, then the report.
 // No framework, no build step. All text is set with textContent (never innerHTML) except fixed SVG art.
+// Every word the visitor reads comes from src/site/i18n/<lang>.json through t() (English, Telugu, Hindi, Tamil).
+import { has, initI18n, lang, onLangChange, t, tNodes } from '/i18n.js';
 
 const STEPS = 6; // 5 questions + the birth details form
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,9 +83,9 @@ function paintBackground() {
 }
 
 // ── state ──
-const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, listPriceInr: 0, mode: 'sandbox' }, paidOrder: null };
+const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, listPriceInr: 0, mode: 'sandbox' }, paidOrder: null, coupon: null, body: null, draft: null, screen: 'welcome', redraw: null };
 
-const SHORT = { career: 'your career', finances: 'money', love: 'love', health: 'your health', family: 'your family' };
+const shortArea = (f) => t(['career', 'finances', 'love', 'health', 'family'].includes(f) ? `short.${f}` : 'short.other');
 const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
 /** The life area the person cares about most. For "guide me" it is the area they pick in the follow-up question. */
 function areaOf(a) {
@@ -100,32 +102,36 @@ function computeFlow(a) {
   return flow;
 }
 function questionFor(id) {
-  const q = structuredClone(state.data.questions[id]);
+  const spec = state.data.questions[id];
   const areas = state.data.focusAreas;
   const adult = state.answers.age && state.answers.age !== 'u21';
-  if (q.options === 'focusAreas') {
-    q.options = Object.entries(areas).map(([k, v]) => ({ id: k, label: v.label, icon: v.icon }));
-  } else if (q.options === 'otherAreas') {
+  const q = { type: spec.type, title: t(`q.${id}.title`), hint: spec.hint ? t(`q.${id}.hint`) : null, options: [] };
+  const area = ([k, v]) => ({ id: k, label: t(`area.${k}`), icon: v.icon });
+  if (spec.options === 'focusAreas') {
+    q.options = Object.entries(areas).map(area);
+  } else if (spec.options === 'otherAreas') {
     const f = areaOf(state.answers);
     q.options = Object.entries(areas)
       .filter(([k, v]) => k !== f && k !== 'guide' && (adult || !v.adultsOnly))
-      .map(([k, v]) => ({ id: k, label: v.label, icon: v.icon }));
-    q.options.push({ id: 'none', label: 'Nothing else' });
-    if (f === 'guide') q.title = 'Which area do you most want us to look at?';
-    else q.title = q.title.replace('{focus}', SHORT[f] ?? 'this');
-  } else if (id === 'guide.decision' && !adult) {
-    q.options = q.options.filter((o) => o.id !== 'love');
+      .map(area);
+    q.options.push({ id: 'none', label: t('q.second.opt.none') });
+    q.title = f === 'guide' ? t('quiz.secondGuide') : t('q.second.title', { focus: shortArea(f) });
+  } else {
+    q.options = spec.options.map((oid) => ({ id: oid, label: t(`q.${id}.opt.${oid}`) }));
+    if (id === 'guide.decision' && !adult) q.options = q.options.filter((o) => o.id !== 'love');
   }
   return q;
 }
 
-// ── chrome (progress, back) ──
+// ── chrome (progress, back, language switcher) ──
+/** The language can be changed on the welcome screen, the questions and the details form. After the form it is hidden: the report is already being made in that language. */
+const setLangbar = (visible) => { const bar = $('langbar'); if (bar) bar.hidden = !visible; };
 function setChrome(step, showBack) {
   const steps = $('steps'), thread = $('thread');
   const on = step > 0;
   steps.hidden = !on; thread.hidden = !on; $('backBtn').hidden = !showBack;
   if (on) {
-    steps.textContent = `${step} of ${STEPS}`;
+    steps.textContent = t('step.of', { n: step, total: STEPS });
     $('threadFill').style.width = `${(step / STEPS) * 100}%`;
   }
 }
@@ -153,24 +159,24 @@ function show(node, dir = 'fwd') {
 // ── screens ──
 function welcome() {
   state.step = 0;
+  state.screen = 'welcome';
+  state.redraw = welcome;
+  setLangbar(true);
   setChrome(0, false);
   const node = h('section', { class: 'welcome' },
-    h('img', { class: 'hero-logo', src: '/logo.png', alt: 'Tara Astro Kundli', width: '320', height: '320' }),
+    h('img', { class: 'hero-logo', src: '/logo.png', alt: t('hero.logoAlt'), width: '320', height: '320' }),
     h('p', { class: 'blessing', lang: 'sa' }, 'ॐ गुरुभ्यो नमः'),
-    h('h1', {}, 'Your 2027, written in the stars'),
+    h('h1', {}, t('hero.title')),
     art(KOLAM),
-    h('p', { class: 'lede' }, 'Answer 5 quick questions and get a personal 2027 Panchangam report, made from your own birth chart.'),
-    h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' },
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': 'true' }, 'English'),
-      ...['తెలుగు', 'हिन्दी', 'தமிழ்'].map((l) => h('button', { class: 'chip', type: 'button', disabled: true, title: 'Coming soon' }, l))),
-    h('p', { class: 'fine' }, 'The questions are in English for now. Your report can be in English, Telugu, Hindi or Tamil.'),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: begin }, 'Begin')),
+    h('p', { class: 'lede' }, t('hero.lede')),
+    h('p', { class: 'fine' }, t('hero.fine')),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: begin }, t('hero.begin'))),
     art(GOPURAM));
   show(node);
 }
 
 function begin() {
-  state.answers = {}; state.summary = null;
+  state.answers = {}; state.summary = null; state.coupon = null; state.paidOrder = null; state.draft = null;
   goTo(0);
 }
 
@@ -196,31 +202,32 @@ function back() {
 }
 $('backBtn').addEventListener('click', back);
 
-function reactionFor(id, q, optId) {
-  const r = q.reaction ?? {};
-  if (id === 'age' && optId === 'u21' && state.answers.focus === 'love')
-    return 'Love and marriage readings are for ages 21 and over. We will look at family and relationships instead.';
-  return (r.byOption && r.byOption[optId]) || r.default || 'Noted.';
+function reactionFor(id, optId) {
+  if (id === 'age' && optId === 'u21' && state.answers.focus === 'love') return t('quiz.ageLove');
+  const key = `q.${id}.react.${optId}`;
+  return has(key) ? t(key) : has(`q.${id}.react.default`) ? t(`q.${id}.react.default`) : t('quiz.noted');
 }
 
 function commit(id, q, value) {
   state.answers[id] = value;
   if (id === 'focus' || id === 'age' || id === 'guide.decision') delete state.answers.second; // its options depend on these
   state.busy = true;
-  const text = value === 'skip' ? 'Of course. We will go on.' : reactionFor(id, q, value);
+  const text = value === 'skip' ? t('quiz.skipReact') : reactionFor(id, value);
   toast(text);
   setTimeout(() => { state.busy = false; next(); }, reduceMotion ? 300 : 950);
 }
 
 function skipLink(id, q) {
   return h('div', { class: 'actions' },
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => !state.busy && commit(id, q, 'skip') }, 'Prefer not to say'));
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => !state.busy && commit(id, q, 'skip') }, t('quiz.skip')));
 }
 
 function renderQuestion(id, index) {
+  setLangbar(true);
   setChrome(index + 1, true);
   const q = questionFor(id);
   state.screen = 'question';
+  state.redraw = () => goTo(state.step);
   const head = [h('h2', { class: 'q-title' }, q.title), q.hint ? h('p', { class: 'q-hint' }, q.hint) : null, art(KOLAM)];
   const answered = state.answers[id];
 
@@ -246,34 +253,42 @@ function renderQuestion(id, index) {
 }
 
 // ── details form (question 10) ──
+/** Everything typed in the details form, kept while the page language changes or after a server error. */
+function captureDraft() {
+  if (!document.getElementById('f-name')) return null;
+  const v = (id) => document.getElementById(id)?.value ?? '';
+  return { name: v('f-name'), gender: v('f-gender'), date: v('f-date'), time: v('f-time'), place: v('f-place'), lat: v('f-lat'), lon: v('f-lon'), tz: v('f-tz'), email: v('f-email'), phone: v('f-phone'), advOpen: document.querySelector('.adv')?.open ?? false };
+}
+
 function details() {
   state.screen = 'details';
+  state.redraw = () => details();
   state.step = STEPS - 1;
+  setLangbar(true);
   setChrome(STEPS, true);
   const field = (label, input, hint) => [h('label', { for: input.id }, label), input, hint ? h('div', { class: 'hint', id: input.id === 'f-date' ? 'date-hint' : undefined }, hint) : null];
-  const name = h('input', { id: 'f-name', name: 'name', autocomplete: 'name', maxlength: '40', required: true, placeholder: 'Name as you want it printed' });
+  const name = h('input', { id: 'f-name', name: 'name', autocomplete: 'name', maxlength: '40', required: true, placeholder: t('f.namePh') });
   // Gender: three buttons. The hidden input carries the chosen value (empty until one is picked).
   const gender = h('input', { id: 'f-gender', name: 'gender', type: 'hidden', value: '' });
-  const genderBtns = [['male', 'Male'], ['female', 'Female'], ['other', 'Other']].map(([v, t]) =>
+  const genderBtns = [['male', t('f.male')], ['female', t('f.female')], ['other', t('f.other')]].map(([v, text]) =>
     h('button', { class: 'seg-btn', type: 'button', 'data-v': v, 'aria-pressed': 'false', onclick: () => {
       gender.value = v;
       genderBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
       genderBox.removeAttribute('data-invalid');
-    } }, t));
+    } }, text));
   const genderBox = h('div', { class: 'seg', role: 'group', 'aria-labelledby': 'gender-lbl' }, ...genderBtns);
   // Date of birth: typed as DD/MM/YYYY. Slashes are added as you type; the API gets YYYY-MM-DD.
-  const date = h('input', { id: 'f-date', name: 'birthDate', type: 'text', inputmode: 'numeric', autocomplete: 'bday', maxlength: '10', placeholder: 'DD/MM/YYYY', required: true, 'aria-describedby': 'date-hint' });
+  const date = h('input', { id: 'f-date', name: 'birthDate', type: 'text', inputmode: 'numeric', autocomplete: 'bday', maxlength: '10', placeholder: t('f.dobPh'), required: true, 'aria-describedby': 'date-hint' });
   date.addEventListener('input', () => {
     const d = date.value.replace(/\D/g, '').slice(0, 8);
     date.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
     date.removeAttribute('aria-invalid');
   });
   const time = h('input', { id: 'f-time', name: 'birthTime', type: 'time', required: true });
-  const place = h('input', { id: 'f-place', name: 'placeName', autocomplete: 'off', maxlength: '36', required: true, placeholder: 'Start typing your town or city', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'place-list', 'aria-expanded': 'false' });
+  const place = h('input', { id: 'f-place', name: 'placeName', autocomplete: 'off', maxlength: '36', required: true, placeholder: t('f.pobPh'), role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'place-list', 'aria-expanded': 'false' });
   const lat = h('input', { id: 'f-lat', name: 'latitude', inputmode: 'decimal', required: true, placeholder: '17.385' });
   const lon = h('input', { id: 'f-lon', name: 'longitude', inputmode: 'decimal', required: true, placeholder: '78.4867' });
   const tz = h('input', { id: 'f-tz', name: 'timeZone', list: 'zones', value: 'Asia/Kolkata', required: true });
-  const lang = h('select', { id: 'f-lang', name: 'language' }, h('option', { value: 'en' }, 'English'), h('option', { value: 'te' }, 'Telugu (తెలుగు)'), h('option', { value: 'hi' }, 'Hindi (हिन्दी)'), h('option', { value: 'ta' }, 'Tamil (தமிழ்)'));
   const email = h('input', { id: 'f-email', name: 'email', type: 'email', autocomplete: 'email' });
   const phone = h('input', { id: 'f-phone', name: 'phone', type: 'tel', autocomplete: 'tel' });
   const zones = h('datalist', { id: 'zones' }, (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Kolkata']).map((z) => h('option', { value: z })));
@@ -291,7 +306,7 @@ function details() {
   const choose = (hit) => {
     place.value = hit.placeName; lat.value = String(hit.latitude); lon.value = String(hit.longitude); tz.value = hit.timeZone;
     autoFilled = true; closeList();
-    placeNote.textContent = `${hit.label}: ${Math.abs(hit.latitude).toFixed(2)}\u00b0 ${hit.latitude >= 0 ? 'N' : 'S'}, ${Math.abs(hit.longitude).toFixed(2)}\u00b0 ${hit.longitude >= 0 ? 'E' : 'W'}, time zone ${hit.timeZone}.`;
+    placeNote.textContent = t('place.note', { label: hit.label, lat: Math.abs(hit.latitude).toFixed(2), ns: hit.latitude >= 0 ? 'N' : 'S', lon: Math.abs(hit.longitude).toFixed(2), ew: hit.longitude >= 0 ? 'E' : 'W', tz: hit.timeZone });
   };
   const render = () => {
     listbox.replaceChildren(...hits.map((hit, i) => {
@@ -310,9 +325,9 @@ function details() {
       if (mine !== seq) return;
       hits = Array.isArray(found) ? found : [];
       render();
-      if (!hits.length) { placeNote.textContent = 'We could not find that place. Try another spelling, or open "Cannot find your town?" below and enter its location yourself.'; adv.open = true; }
+      if (!hits.length) { placeNote.textContent = t('place.notFound'); adv.open = true; }
       else placeNote.textContent = '';
-    } catch { if (mine === seq) { closeList(); placeNote.textContent = 'City search is not available right now. Please open "Cannot find your town?" below and enter its location.'; adv.open = true; } }
+    } catch { if (mine === seq) { closeList(); placeNote.textContent = t('place.unavailable'); adv.open = true; } }
   };
   place.addEventListener('input', () => {
     if (autoFilled) { lat.value = ''; lon.value = ''; autoFilled = false; placeNote.textContent = ''; }
@@ -332,24 +347,32 @@ function details() {
   place.addEventListener('blur', () => setTimeout(closeList, 120));
   place.addEventListener('focus', () => setTimeout(() => place.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250));
   const placeBox = h('div', { class: 'combo-wrap' }, place, listbox);
-  adv.append(h('summary', {}, 'Cannot find your town? Enter its location'),
-    h('div', { class: 'row3' }, h('div', {}, ...field('Latitude (north is +)', lat)), h('div', {}, ...field('Longitude (east is +)', lon)), h('div', {}, ...field('Time zone', tz))));
+  adv.append(h('summary', {}, t('f.adv')),
+    h('div', { class: 'row3' }, h('div', {}, ...field(t('f.lat'), lat)), h('div', {}, ...field(t('f.lon'), lon)), h('div', {}, ...field(t('f.tz'), tz))));
   const errBox = h('div', { class: 'err', role: 'alert', hidden: true });
-  const submit = h('button', { class: 'btn', type: 'submit' }, 'Show my 2027');
+  const submit = h('button', { class: 'btn', type: 'submit' }, t('f.submit'));
   const form = h('form', { class: 'form', novalidate: true },
-    ...field('Full name', name),
-    h('label', { id: 'gender-lbl' }, 'Gender'), genderBox, gender,
-    h('div', { class: 'row2' }, h('div', {}, ...field('Date of birth', date, 'Day / Month / Year, for example 14/07/1990')), h('div', {}, ...field('Time of birth', time, 'The exact time matters. Your Zodiac sign changes about every two hours.'))),
-    h('label', { for: 'f-place' }, 'Place of birth'), placeBox, placeNote,
+    ...field(t('f.name'), name),
+    h('label', { id: 'gender-lbl' }, t('f.gender')), genderBox, gender,
+    h('div', { class: 'row2' }, h('div', {}, ...field(t('f.dob'), date, t('f.dobHint'))), h('div', {}, ...field(t('f.tob'), time, t('f.tobHint')))),
+    h('label', { for: 'f-place' }, t('f.pob')), placeBox, placeNote,
     adv,
-    ...field('Report language', lang),
-    h('details', { class: 'adv' }, h('summary', {}, 'Email or phone (optional)'),
-      h('div', { class: 'row2' }, h('div', {}, ...field('Email', email)), h('div', {}, ...field('Phone', phone))),
-      h('div', { class: 'hint' }, 'We do not print or store this.')),
+    h('details', { class: 'adv' }, h('summary', {}, t('f.contact')),
+      h('div', { class: 'row2' }, h('div', {}, ...field(t('f.email'), email)), h('div', {}, ...field(t('f.phone'), phone))),
+      h('div', { class: 'hint' }, t('f.contactNote'))),
     errBox, h('div', { class: 'actions' }, submit), zones);
   form.addEventListener('input', () => { errBox.hidden = true; });
-  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, genderBox, lang, email, phone }); });
-  const node = h('section', {}, h('h2', { class: 'q-title' }, 'Last step: your birth details'), h('p', { class: 'q-hint' }, 'Your report is made from the exact time and place you were born.'), art(KOLAM), form);
+  form.addEventListener('submit', (e) => { e.preventDefault(); submitDetails({ form, errBox, submit, name, date, time, place, lat, lon, tz, gender, genderBox, email, phone }); });
+  const node = h('section', {}, h('h2', { class: 'q-title' }, t('details.title')), h('p', { class: 'q-hint' }, t('details.hint')), art(KOLAM), form);
+  // Put back what was typed (language switch, or a server error that sent the person back here).
+  const d = state.draft; state.draft = null;
+  if (d) {
+    name.value = d.name; date.value = d.date; time.value = d.time; place.value = d.place;
+    lat.value = d.lat; lon.value = d.lon; tz.value = d.tz || tz.value; email.value = d.email; phone.value = d.phone;
+    autoFilled = !!(d.place && d.lat && d.lon);
+    if (d.gender) genderBtns.find((b) => b.dataset.v === d.gender)?.click();
+    adv.open = d.advOpen;
+  }
   show(node);
 }
 
@@ -379,32 +402,30 @@ async function submitDetails(f) {
   f.errBox.hidden = true;
   const num = (el) => Number(el.value.trim());
   const problems = [];
-  if (!f.name.value.trim()) problems.push('Please enter your name.');
-  if (!f.gender.value) { problems.push('Please choose Male, Female or Other.'); f.genderBox.setAttribute('data-invalid', 'true'); }
+  if (!f.name.value.trim()) problems.push(t('err.name'));
+  if (!f.gender.value) { problems.push(t('err.gender')); f.genderBox.setAttribute('data-invalid', 'true'); }
   const dob = parseDob(f.date.value);
-  if (!dob) { problems.push('Please enter your date of birth as DD/MM/YYYY, for example 14/07/1990.'); f.date.setAttribute('aria-invalid', 'true'); }
-  if (!f.time.value) problems.push('Please enter your time of birth.');
-  if (!f.place.value.trim()) problems.push('Please enter your place of birth.');
-  if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push('Please pick a city, or open "Cannot find your town?" and fill in its location.');
+  if (!dob) { problems.push(t('err.dob')); f.date.setAttribute('aria-invalid', 'true'); }
+  if (!f.time.value) problems.push(t('err.time'));
+  if (!f.place.value.trim()) problems.push(t('err.place'));
+  if (!Number.isFinite(num(f.lat)) || !f.lat.value.trim() || !Number.isFinite(num(f.lon)) || !f.lon.value.trim()) problems.push(t('err.coords'));
   if (problems.length) return fail(f, problems);
 
   const body = {
-    language: f.lang.value, name: f.name.value.trim(), gender: f.gender.value,
+    language: lang(), name: f.name.value.trim(), gender: f.gender.value,
     birthDate: dob, birthTime: f.time.value, placeName: f.place.value.trim(),
     latitude: num(f.lat), longitude: num(f.lon), timeZone: f.tz.value.trim(),
     contact: { email: f.email.value.trim() || undefined, phone: f.phone.value.trim() || undefined },
     answers: compactAnswers(),
   };
   f.submit.disabled = true;
+  state.draft = captureDraft();
   loading();
   const started = Date.now();
   try {
     // Only the free teaser is made here. The PDF is made after payment, a coupon or the free launch switch (see checkoutPanel).
     const sum = await fetch('/api/report?format=summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!sum.ok) {
-      const j = await sum.json().catch(() => ({ errors: ['Something went wrong. Please try again.'] }));
-      throw Object.assign(new Error('bad'), { list: j.errors });
-    }
+    if (!sum.ok) throw Object.assign(new Error('bad'), { list: await apiErrors(sum) });
     const summary = await sum.json();
     const wait = Math.max(0, 4200 - (Date.now() - started));
     await new Promise((r) => setTimeout(r, reduceMotion ? 0 : wait));
@@ -412,8 +433,8 @@ async function submitDetails(f) {
   } catch (e) {
     details();
     const box = document.querySelector('.err');
-    const list = e.list ?? ['We could not reach the server. Please try again.'];
-    box.hidden = false; box.textContent = `Please fix the following:\n- ${list.join('\n- ')}`;
+    const list = e.list ?? [t('err.network')];
+    box.hidden = false; box.textContent = `${t('err.header')}\n- ${list.join('\n- ')}`;
     box.scrollIntoView({ block: 'center' });
   }
 }
@@ -422,18 +443,23 @@ function fail(f, list) {
   f.submit.disabled = false; f.errBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+const LOAD_LINES = 5;
 function loading() {
   state.screen = 'loading';
+  state.redraw = null;
+  setLangbar(false);
   setChrome(STEPS, false);
   $('steps').hidden = true;
-  const line = h('p', { class: 'load-line', role: 'status' }, state.data.loadingLines[0]);
+  const line = h('p', { class: 'load-line', role: 'status' }, t('load.0'));
+  const note = h('p', { class: 'q-hint' }, t('load.wait'));
   const spinner = h('div', { class: 'spin-mandala' }); spinner.append(art(mandalaMarkup()));
-  show(h('section', { class: 'loading' }, spinner, line, h('p', { class: 'q-hint' }, 'This takes a few seconds.')));
+  show(h('section', { class: 'loading' }, spinner, line, note));
   let i = 0;
-  const t = setInterval(() => {
-    if (state.screen !== 'loading') return clearInterval(t);
-    i = Math.min(i + 1, state.data.loadingLines.length - 1);
-    line.textContent = state.data.loadingLines[i];
+  const timer = setInterval(() => {
+    if (state.screen !== 'loading') return clearInterval(timer);
+    i = Math.min(i + 1, LOAD_LINES - 1);
+    line.textContent = t(`load.${i}`);
+    note.textContent = t('load.wait');
     line.style.animation = 'none'; void line.offsetWidth; line.style.animation = '';
   }, 1000);
 }
@@ -442,7 +468,12 @@ function loading() {
 const PENDING_KEY = 'tak.pending';
 const PENDING_TTL = 24 * 60 * 60 * 1000;
 const rupees = (n) => `\u20B9${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const apiErrors = async (res) => (await res.json().catch(() => ({}))).errors ?? ['Something went wrong. Please try again.'];
+/** What to show for a failed request: a translated line for rate limits, the server's own words for anything it explains, else a generic line. */
+const apiErrors = async (res) => {
+  if (res.status === 429) return [t('err.rate')];
+  const j = await res.json().catch(() => ({}));
+  return Array.isArray(j.errors) && j.errors.length ? j.errors : [t('err.generic')];
+};
 
 /** Birth details are kept on this device only while the person is away paying, and removed after the download. No contact details. */
 function savePending(body) {
@@ -485,35 +516,35 @@ async function fetchReport(body, access) {
 function checkoutPanel(body) {
   const cfg = state.checkout;
   const paying = cfg.paymentsEnabled;
-  const fileName = `Tara-Astro-Kundli-2027-${body.language}.pdf`;
+  const fileName = `Tara-Astro-Kundli-2027-${lang()}.pdf`;
   const box = h('div', { class: 'checkout' });
   const msg = h('p', { class: 'co-msg', role: 'status', 'aria-live': 'polite', hidden: true });
   const say = (text, kind = '') => { msg.hidden = !text; msg.textContent = text; msg.className = `co-msg ${kind}`; };
-  let coupon = null; // { token } once a valid code was applied
+  let coupon = state.coupon; // { token } once a valid code was applied
   let busy = false;
 
   const main = h('button', { class: 'btn', type: 'button' });
   // Launch price: the regular price is struck through (display only; the server decides what is charged).
   const showList = paying && cfg.listPriceInr > cfg.priceInr;
-  const price = paying ? h('p', { class: 'co-price' }, 'Full 7-page report: ',
+  const price = paying ? h('p', { class: 'co-price' }, `${t('co.reportPrice')} `,
     showList ? h('s', { class: 'co-list' }, rupees(cfg.listPriceInr)) : null, showList ? ' ' : null,
     h('strong', {}, rupees(cfg.priceInr)),
-    showList ? h('span', { class: 'co-tag' }, 'Launch price') : null) : null;
-  const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Enter code', 'aria-label': 'Coupon code' });
-  const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, 'Apply');
-  const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: '10-digit mobile number', 'aria-label': 'Mobile number for the payment receipt', value: body.contact?.phone ?? '' });
+    showList ? h('span', { class: 'co-tag' }, t('co.launch')) : null) : null;
+  const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: t('co.codePh'), 'aria-label': t('co.codeAria') });
+  const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, t('co.apply'));
+  const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: t('co.phonePh'), 'aria-label': t('co.phoneAria'), value: body.contact?.phone ?? '' });
   const couponBox = paying ? h('div', { class: 'co-coupon' },
-    h('label', { for: 'co-code' }, 'Have a coupon code?'),
+    h('label', { for: 'co-code' }, t('co.haveCoupon')),
     h('div', { class: 'co-row' }, couponInput, applyBtn)) : null;
   const phoneBox = paying ? h('div', { class: 'co-phone' },
-    h('label', { for: 'co-phone' }, 'Mobile number'),
-    phoneInput, h('p', { class: 'fine' }, 'Needed by the payment service for your receipt. Not stored by us.')) : null;
-  const badge = h('p', { class: 'co-free', hidden: true }, '100% Discount Applied \u2014 Free Access');
+    h('label', { for: 'co-phone' }, t('co.phone')),
+    phoneInput, h('p', { class: 'fine' }, t('co.phoneNote'))) : null;
+  const badge = h('p', { class: 'co-free', hidden: true }, t('co.free100'));
 
   const label = () => {
-    if (!paying) return 'Download Full Report (Free Launch Access)';
-    if (coupon || state.paidOrder) return 'Download Full Report';
-    return `Get Full Report \u2014 ${rupees(cfg.priceInr)}`;
+    if (!paying) return t('co.btnLaunch');
+    if (coupon || state.paidOrder) return t('co.btnDownload');
+    return t('co.btnPay', { price: rupees(cfg.priceInr) });
   };
   const refresh = () => {
     main.textContent = label();
@@ -525,17 +556,17 @@ function checkoutPanel(body) {
 
   const ready = (url) => {
     clearPending();
-    const dl = h('a', { class: 'btn', href: url, download: fileName }, 'Download PDF');
-    const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, 'Open in new tab');
-    box.replaceChildren(h('p', { class: 'co-msg ok' }, 'Your full report is ready.'), h('div', { class: 'actions' }, dl, open));
+    const dl = h('a', { class: 'btn', href: url, download: fileName }, t('co.pdf'));
+    const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, t('co.tab'));
+    box.replaceChildren(h('p', { class: 'co-msg ok' }, t('co.ready')), h('div', { class: 'actions' }, dl, open));
     dl.click(); // starts the download; the buttons stay for another try
   };
   const deliver = async (access) => {
-    say('Preparing your report. This takes a few seconds.');
+    say(t('co.preparing'));
     const out = await fetchReport(body, access);
     if (out === 'PAYMENT') {
-      state.paidOrder = null; coupon = null; refresh();
-      return say(access.orderId ? 'That payment belongs to different birth details. Please check the date, time and place of birth, or pay again.' : 'Payment is needed to get the full report.', 'bad');
+      state.paidOrder = null; coupon = null; state.coupon = null; refresh();
+      return say(access.orderId ? t('co.wrongOrder') : t('co.needPay'), 'bad');
     }
     if (!out.startsWith('blob:')) return say(out, 'bad');
     ready(out);
@@ -543,15 +574,15 @@ function checkoutPanel(body) {
 
   applyBtn.addEventListener('click', async () => {
     const code = couponInput.value.trim();
-    if (!code || busy) return say(code ? '' : 'Please type your coupon code.', 'bad');
+    if (!code || busy) return say(code ? '' : t('co.typeCode'), 'bad');
     busy = true; applyBtn.disabled = true; say('');
     try {
       const res = await fetch('/api/validate-coupon', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, coupon: code }) });
       if (!res.ok) return say((await apiErrors(res)).join(' '), 'bad');
       const j = await res.json();
-      if (!j.valid) return say('That code is not valid. Please check it and try again.', 'bad');
-      coupon = { token: j.token }; refresh(); say('');
-    } catch { say('We could not check the code. Please try again.', 'bad'); }
+      if (!j.valid) return say(t('co.badCode'), 'bad');
+      coupon = { token: j.token }; state.coupon = coupon; refresh(); say('');
+    } catch { say(t('co.codeFail'), 'bad'); }
     finally { busy = false; applyBtn.disabled = false; }
   });
   couponInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyBtn.click(); } });
@@ -567,13 +598,13 @@ function checkoutPanel(body) {
       if (!res.ok) return say((await apiErrors(res)).join(' '), 'bad');
       const order = await res.json();
       if (order.bypassed) return await deliver({ accessToken: order.token });
-      say('Taking you to the secure payment page.');
+      say(t('co.redirect'));
       savePending(body);
       const cashfree = await loadCashfree();
       cashfree.checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_self' });
       return undefined; // the browser leaves this page
     } catch {
-      say('We could not start the payment. Please check your connection and try again.', 'bad');
+      say(t('co.startFail'), 'bad');
     } finally { busy = false; main.disabled = false; }
     return undefined;
   });
@@ -581,9 +612,10 @@ function checkoutPanel(body) {
   refresh();
   if (paying) loadCashfree().catch(() => {}); // warm up, so the redirect is quick
   // Shown only when money is involved. The links open in a new tab so the quiz result stays on screen.
-  const terms = paying ? h('p', { class: 'co-terms' }, 'By paying you agree to our ',
-    h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ',
-    h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.') : null;
+  const terms = paying ? h('p', { class: 'co-terms' }, ...tNodes('co.terms', {
+    terms: h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, t('co.termsLink')),
+    privacy: h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, t('co.privacyLink')),
+  })) : null;
   box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), terms, msg].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
@@ -591,70 +623,73 @@ function checkoutPanel(body) {
 
 function result(s, body) {
   state.screen = 'result';
+  state.body = body;
+  state.redraw = null;
+  setLangbar(false); // after the form the language is fixed: the teaser and the PDF are made in it
   setChrome(0, false);
   $('backBtn').hidden = true;
-  const t = s.teaser;
+  const tz = s.teaser;
   const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   // All three insight tiles are visible at once; the buttons come right after them.
   const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', {}, c.text) : null, extra);
   const tiles = h('div', { class: 'tiles', role: 'list' },
-    tile(t.strongest), tile(t.opportunity),
-    tile({ tag: 'Your full report', headline: t.inside.headline }, h('ul', { class: 'inside' }, t.inside.items.map((x) => h('li', {}, x)))));
+    tile(tz.strongest), tile(tz.opportunity),
+    tile({ tag: t('res.fullReport'), headline: tz.inside.headline }, h('ul', { class: 'inside' }, tz.inside.items.map((x) => h('li', {}, x)))));
   tiles.querySelectorAll('.tile').forEach((el) => el.setAttribute('role', 'listitem'));
 
   const node = h('section', { class: 'result' },
-    h('h2', {}, 'Your reading is ready, ', h('em', {}, s.name)),
-    h('div', { class: 'facts' }, fact('Zodiac sign', s.lagna), fact('Moon sign', s.moonSign), fact('Birth star', `${s.nakshatra}, pada ${s.pada}`)),
+    h('h2', {}, ...tNodes('res.title', { name: h('em', {}, s.name) })),
+    h('div', { class: 'facts' }, fact(t('res.zodiac'), s.lagna), fact(t('res.moon'), s.moonSign), fact(t('res.star'), t('res.starValue', { star: s.nakshatra, pada: s.pada }))),
     tiles,
     checkoutPanel(body),
-    h('div', { class: 'actions again' }, h('button', { class: 'linkbtn', type: 'button', onclick: welcome }, 'Start again')),
-    h('p', { class: 'fine', style: 'text-align:center' }, 'Your details were used only to make this report and were not stored.'));
+    h('div', { class: 'actions again' }, h('button', { class: 'linkbtn', type: 'button', onclick: welcome }, t('res.again'))),
+    h('p', { class: 'fine', style: 'text-align:center' }, t('res.privacy')));
   show(node);
 }
 
 // ── back from Cashfree (return_url carries ?order_id=...) ──
-function notice(title, text, ...actions) {
+/** A full-screen message. `key` names the title and text in the dictionary; `actions` builds the buttons (so they follow a language switch). */
+function notice(key, actions = () => []) {
   state.screen = 'notice';
+  state.redraw = null;
+  setLangbar(false);
   setChrome(0, false);
   $('backBtn').hidden = true;
   $('steps').hidden = true;
-  show(h('section', { class: 'result notice' }, h('h2', {}, title), h('p', { class: 'q-hint' }, text), h('div', { class: 'actions' }, ...actions)));
+  show(h('section', { class: 'result notice' }, h('h2', {}, t(`${key}.title`)), h('p', { class: 'q-hint' }, t(`${key}.text`)), h('div', { class: 'actions' }, ...actions().filter(Boolean))));
 }
-const noticeBtn = (text, fn, ghost = false) => h('button', { class: ghost ? 'btn ghost' : 'btn', type: 'button', onclick: fn }, text);
+const noticeBtn = (key, fn, ghost = false) => h('button', { class: ghost ? 'btn ghost' : 'btn', type: 'button', onclick: fn }, t(key));
 
 async function confirmPayment(orderId) {
-  notice('Confirming your payment', 'Please wait a moment.');
+  notice('pay.confirming');
   let v;
   try {
     const res = await fetch(`/api/verify-order?order_id=${encodeURIComponent(orderId)}`);
     if (!res.ok) throw new Error('bad');
     v = await res.json();
   } catch {
-    return notice('We could not confirm the payment yet', 'Please check your connection and try again. If money was taken, your payment is safe.',
-      noticeBtn('Check again', () => confirmPayment(orderId)), noticeBtn('Start again', welcome, true));
+    return notice('pay.noConfirm', () => [noticeBtn('pay.check', () => confirmPayment(orderId)), noticeBtn('pay.again', welcome, true)]);
   }
   const pending = loadPending();
   if (!v.paid) {
     const waiting = v.status === 'ACTIVE';
-    return notice(waiting ? 'Payment not confirmed yet' : 'Payment was not completed',
-      waiting ? 'If money was taken from your account it is usually confirmed within a few minutes.' : 'If money was taken from your account, your bank normally returns it within a few days.',
-      waiting ? noticeBtn('Check again', () => confirmPayment(orderId)) : null,
-      pending ? noticeBtn('Try again', () => showPending(pending)) : null,
-      noticeBtn('Start again', welcome, true));
+    return notice(waiting ? 'pay.pending' : 'pay.failed', () => [
+      waiting ? noticeBtn('pay.check', () => confirmPayment(orderId)) : null,
+      pending ? noticeBtn('pay.retry', () => showPending(pending)) : null,
+      noticeBtn('pay.again', welcome, true)]);
   }
   state.paidOrder = orderId;
-  if (!pending) {
-    return notice('Payment received', 'Thank you. Please enter the same birth details again to get your report.', noticeBtn('Enter birth details', () => details()));
-  }
+  if (!pending) return notice('pay.received', () => [noticeBtn('pay.enter', () => details())]);
   return showPending(pending);
 }
-async function showPending(body) {
+async function showPending(saved) {
+  const body = { ...saved, language: lang() }; // the report follows the language chosen now, not the one saved before paying
   try {
     const res = await fetch('/api/report?format=summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error('bad');
     result(await res.json(), body);
   } catch {
-    notice('We could not open your report', 'Please try again. Your payment is safe.', noticeBtn('Try again', () => showPending(body)), noticeBtn('Start again', welcome, true));
+    notice('pay.openFail', () => [noticeBtn('pay.retry', () => showPending(saved)), noticeBtn('pay.again', welcome, true)]);
   }
 }
 
@@ -677,15 +712,23 @@ stage.addEventListener('touchend', (e) => {
 async function boot() {
   paintBackground();
   try {
-    const q = await fetch('/questions.json').then((r) => r.json());
-    state.data = q;
+    await initI18n();
+    state.data = await fetch('/questions.json').then((r) => r.json());
     // Public facts only: whether payments are on, the price and Cashfree's mode. Coupon codes and keys never reach the browser.
     try { state.checkout = await fetch('/api/checkout-config').then((r) => r.json()); } catch { /* the server still enforces access */ }
+    // Switching language redraws the screen the visitor is on. While a short pause is running (after an answer), the next screen will use the new language anyway.
+    onLangChange(() => {
+      if (state.busy || !state.redraw) return;
+      if (state.screen === 'details') state.draft = captureDraft();
+      state.redraw();
+    });
     const back = new URLSearchParams(location.search).get('order_id');
     if (back && /^[A-Za-z0-9_-]{3,60}$/.test(back)) { history.replaceState(null, '', location.pathname); return confirmPayment(back); }
     welcome();
   } catch {
-    stage.replaceChildren(h('p', { class: 'q-hint' }, 'Could not load. Please refresh the page.'));
+    let msg = 'Could not load. Please refresh the page.';
+    if (has('load.fail')) msg = t('load.fail');
+    stage.replaceChildren(h('p', { class: 'q-hint' }, msg));
   }
 }
 boot();

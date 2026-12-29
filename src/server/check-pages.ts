@@ -52,11 +52,13 @@ for (const [p, title] of PAGES) {
   check(`${p} answers 200 as HTML`, r.status === 200 && r.type.startsWith('text/html'), `${r.status} ${r.type}`);
   check(`${p} has no unfilled template token`, !r.body.includes('{{') && !r.body.includes('<!--FOOTER-->'));
   check(`${p} has the footer with its three links (no refund page)`,
-    ['/terms', '/privacy', '/contact'].every((h) => r.body.includes(`<a href="${h}">`)) && !r.body.includes('refund-policy') && r.body.includes('role="contentinfo"'));
+    ['/terms', '/privacy', '/contact'].every((h) => r.body.includes(`<a href="${h}"`)) && !r.body.includes('refund-policy') && r.body.includes('role="contentinfo"'));
   check(`${p} has the copyright line and the blessing`,
-    r.body.includes('&copy; 2026 TaraAstroKundli. All rights reserved.') && r.body.includes('Sarve jana Sukhino bavanthu'));
+    /&copy; 2026 TaraAstroKundli\. (<span[^>]*>)?All rights reserved\./.test(r.body) && r.body.includes('Sarve jana Sukhino bavanthu'));
+  check(`${p} has the language switcher and every footer string is translatable`,
+    r.body.includes('id="langbar"') && ['foot.terms', 'foot.privacy', 'foot.contact', 'foot.note', 'foot.rights', 'foot.bless'].every((k) => r.body.includes(`data-i18n="${k}"`)));
   check(`${p} keeps the strict CSP and has a viewport tag`, r.csp.includes("script-src 'self'") && r.csp.includes("frame-ancestors 'none'") && r.body.includes('name="viewport"'));
-  if (p !== '/') check(`${p} has its heading and no inline script`, r.body.includes(`<h1>${title}</h1>`) && !r.body.includes('<script'));
+  if (p !== '/') check(`${p} has its heading and no inline script`, r.body.includes(`<h1>${title}</h1>`) && !/<script(?![^>]*\bsrc=)/.test(r.body) && r.body.includes('src="/legal.js"'));
 }
 check('/ is still the quiz page', (await get('/')).body.includes('id="stage"') && (await get('/')).body.includes('site.js'));
 check('trailing slashes work', (await get('/terms/')).status === 200 && (await get('/contact/')).status === 200);
@@ -64,6 +66,8 @@ check('the refund page is gone', (await get('/refund-policy')).status === 404 &&
 check('legal.css and site.css are served', (await get('/legal.css')).type.startsWith('text/css') && (await get('/site.css')).status === 200);
 check('template files are not served directly', (await get('/pages/footer.html')).status === 404 && (await get('/pages/terms.html')).status === 404 && (await get('/footer.html')).status === 404);
 check('business.json is not served', (await get('/business.json')).status === 404 && (await get('/src/server/business.json')).status === 404);
+check('the language files and scripts are served', (await Promise.all(['/i18n/en.json', '/i18n/te.json', '/i18n/hi.json', '/i18n/ta.json'].map((u) => get(u)))).every((x) => x.status === 200 && x.type.startsWith('application/json')) && (await get('/i18n.js')).status === 200 && (await get('/legal.js')).status === 200);
+check('other files under /i18n are not served', (await get('/i18n/xx.json')).status === 404 && (await get('/i18n/')).status === 404);
 check('POST to a page is refused', (await get('/terms', { method: 'POST', body: '{}' })).status === 404);
 
 const terms = (await get('/terms')).body, privacy = (await get('/privacy')).body, contact = (await get('/contact')).body;

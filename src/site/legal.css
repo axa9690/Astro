@@ -28,3 +28,5 @@
 .card h2 { font-size: 1.15rem; margin: 0 0 .3em; padding: 0; }
 .card p { margin: .35em 0; }
 @media (min-width: 720px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+
+.legal-note { margin: 0 0 1em; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(8, 6, 3, .55); color: var(--gold-bright); font-size: .9rem; }

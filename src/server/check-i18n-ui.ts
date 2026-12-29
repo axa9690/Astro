@@ -1,0 +1,224 @@
+/**
+ * Browser checks for the four website languages: switcher, saved choice, fonts, layout at phone/tablet/desktop sizes,
+ * and the language sent with the form and the PDF request. Screenshots go to $SHOTS (default ./out/i18n-shots).
+ * Run: npm run check:i18n-ui (needs Chromium, see CHROMIUM_PATH).
+ */
+import { chromium, type Page } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { createApp } from './index';
+import { loadPaymentsConfig, type FetchLike } from './payments';
+
+process.env['TRUST_PROXY'] = '1'; // each browser context gets its own client address, so the 10-requests-a-minute limit never mixes tests
+let ctxCounter = 0;
+const addr = (): Record<string, string> => ({ 'x-forwarded-for': `10.7.${Math.floor(ctxCounter / 250)}.${(ctxCounter++ % 250) + 1}` });
+let failed = 0;
+const check = (n: string, ok: boolean, x = ''): void => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok ? '' : '  ' + x}`); if (!ok) failed++; };
+const SHOTS = process.env['SHOTS'] ?? 'out/i18n-shots';
+await mkdir(SHOTS, { recursive: true });
+
+const LANGS = [
+  { code: 'en', label: 'English', title: /stars/i, script: null },
+  { code: 'te', label: 'తెలుగు', title: /[\u0C00-\u0C7F]/, script: 'Noto Sans Telugu' },
+  { code: 'hi', label: 'हिन्दी', title: /[\u0900-\u097F]/, script: 'Noto Sans Devanagari' },
+  { code: 'ta', label: 'தமிழ்', title: /[\u0B80-\u0BFF]/, script: 'Noto Sans Tamil' },
+] as const;
+const SIZES = [{ n: 'phone', width: 360, height: 740 }, { n: 'tablet', width: 768, height: 1024 }, { n: 'desktop', width: 1280, height: 800 }];
+
+const fake: FetchLike = async (url, init) => {
+  if (init.method === 'POST') { const b = JSON.parse(init.body ?? '{}') as { order_id: string }; return { ok: true, status: 200, json: async () => ({ order_id: b.order_id, payment_session_id: `session_${b.order_id}` }) }; }
+  return { ok: false, status: 404, json: async () => ({}) };
+};
+async function serve(env: Record<string, string>, port: number): Promise<{ base: string; close: () => void }> {
+  const s = createApp({ payments: loadPaymentsConfig({ ...env, PUBLIC_BASE_URL: `http://127.0.0.1:${port}` }), fetchImpl: fake });
+  await new Promise<void>((r) => s.listen(port, '127.0.0.1', r));
+  return { base: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, close: () => s.close() };
+}
+const ON = { PAYMENTS_ENABLED: 'true', CASHFREE_APP_ID: 'a', CASHFREE_SECRET_KEY: 'secret-key-test-value', CASHFREE_ENV: 'sandbox', REPORT_PRICE_INR: '99', REPORT_LIST_PRICE_INR: '199', FREE_COUPON_CODES: 'AGNIHOTRAM' };
+
+/** What is wrong with the layout right now: sideways scroll, text that spills out of its box, or boxes pushed off the screen. */
+async function layoutProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const de = document.documentElement;
+    if (de.scrollWidth > de.clientWidth + 1) out.push(`page scrolls sideways (${de.scrollWidth} > ${de.clientWidth})`);
+    const sel = '.btn, .opt, .opt .lbl, .seg-btn, .tile, .tile h3, .tile p, .tile li, .fact, .fact .v, .fact .k, .lang-btn, .q-title, .q-hint, .form label, .hint, .co-price, .co-msg, .co-free, .co-terms, .foot-links a, .foot-note, h1, h2, .lede, .reaction.show, .steps';
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const name = `${el.tagName.toLowerCase()}.${el.className.toString().split(' ')[0]} "${(el.textContent ?? '').trim().slice(0, 28)}"`;
+      if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') out.push(`${name} text wider than its box (${el.scrollWidth} > ${el.clientWidth})`);
+      if (r.right > de.clientWidth + 1 || r.left < -1) out.push(`${name} sticks out of the screen (${Math.round(r.left)}..${Math.round(r.right)})`);
+      if (el.scrollHeight > el.clientHeight + 2 && ['hidden', 'clip'].includes(getComputedStyle(el).overflowY)) out.push(`${name} is clipped vertically`);
+    }
+    return out;
+  });
+}
+/** Fonts for the active language: the face for its script is loaded, none failed, and a sample of the page's own text can be drawn. */
+async function fontProblems(page: Page, script: string | null): Promise<string[]> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate((fam) => {
+    const out: string[] = [];
+    const faces = [...document.fonts];
+    if (faces.some((f) => f.status === 'error')) out.push(`a font failed to load: ${faces.filter((f) => f.status === 'error').map((f) => f.family).join(', ')}`);
+    if (fam) {
+      if (!faces.some((f) => f.family.replace(/"/g, '') === fam && f.status === 'loaded')) out.push(`${fam} was not loaded`);
+      // text drawn in the stack must resolve to the script font, not a missing-glyph box
+      const text = (document.querySelector('h1')?.textContent ?? '') + (document.querySelector('.q-title')?.textContent ?? '');
+      if (!document.fonts.check(`16px ${fam}`, text)) out.push(`${fam} cannot draw the page text`);
+    }
+    return out;
+  }, script);
+}
+
+const browser = await chromium.launch({ executablePath: process.env['CHROMIUM_PATH'], args: (process.env['CHROMIUM_ARGS'] ?? '').split(' ') });
+
+const on = await serve(ON, 3141);
+const off = await serve({ PAYMENTS_ENABLED: 'false', FREE_COUPON_CODES: 'AGNIHOTRAM' }, 3142);
+
+async function finishQuiz(page: Page): Promise<void> {
+  for (let i = 0; i < 12 && !(await page.locator('#f-name').count()); i++) {
+    await page.waitForTimeout(900);
+    await page.evaluate(() => (document.querySelector('.opt:not([aria-checked="true"])') as HTMLElement | null)?.click());
+  }
+  await page.waitForSelector('#f-name');
+}
+async function runQuizToDetails(page: Page): Promise<void> {
+  await page.click('.welcome .btn'); await page.waitForSelector('.opt');
+  await finishQuiz(page);
+}
+async function fillDetails(page: Page): Promise<void> {
+  await page.fill('#f-name', 'Test Person');
+  await page.click('.seg-btn[data-v="female"]');
+  await page.fill('#f-date', '01031988'); await page.fill('#f-time', '06:20');
+  await page.fill('#f-place', 'Hyderabad'); await page.waitForSelector('#place-list li'); await page.locator('#place-list li').first().dispatchEvent('mousedown');
+}
+
+// ── 1. default, switcher, saved choice ──
+{
+  const ctx = await browser.newContext({ extraHTTPHeaders: addr(), locale: 'te-IN', viewport: { width: 390, height: 800 } }); // a Telugu browser still starts in English
+  const page = await ctx.newPage();
+  await page.goto(on.base + '/'); await page.waitForSelector('.welcome h1');
+  check('first visit is English, even in a Telugu browser', (await page.evaluate(() => document.documentElement.lang)) === 'en' && /stars/i.test(await page.textContent('.welcome h1') ?? ''));
+  const buttons = await page.locator('#langbar .lang-btn').allTextContents();
+  check('switcher shows English | తెలుగు | हिन्दी | தமிழ்', buttons.join('|') === 'English|తెలుగు|हिन्दी|தமிழ்', buttons.join('|'));
+  check('switcher is a labelled group with pressed states', (await page.getAttribute('#langbar', 'role')) === 'group' && (await page.getAttribute('#langbar .lang-btn[data-code="en"]', 'aria-pressed')) === 'true' && (await page.getAttribute('#langbar .lang-btn[data-code="te"]', 'aria-pressed')) === 'false');
+  check('each language button carries its own lang attribute', (await page.getAttribute('#langbar .lang-btn[data-code="hi"]', 'lang')) === 'hi');
+  check('switcher can be used from the keyboard', await page.evaluate(() => [...document.querySelectorAll('#langbar button')].every((b) => (b as HTMLElement).tabIndex >= 0 && b.tagName === 'BUTTON')));
+  await page.click('#langbar .lang-btn[data-code="ta"]'); await page.waitForTimeout(500);
+  check('choosing a language changes the page at once (text, html lang, title)', (await page.evaluate(() => document.documentElement.lang)) === 'ta' && /[\u0B80-\u0BFF]/.test(await page.textContent('.welcome h1') ?? '') && /[\u0B80-\u0BFF]/.test(await page.title()));
+  check('the choice is saved in localStorage', (await page.evaluate(() => localStorage.getItem('tak.lang'))) === 'ta');
+  await page.reload(); await page.waitForSelector('.welcome h1');
+  check('the saved language is used after a reload', (await page.evaluate(() => document.documentElement.lang)) === 'ta' && (await page.getAttribute('#langbar .lang-btn[data-code="ta"]', 'aria-pressed')) === 'true');
+  await page.goto(on.base + '/terms'); await page.waitForSelector('.foot-links a');
+  await page.waitForFunction(() => document.documentElement.lang === 'ta');
+  check('the legal pages follow the saved language (footer translated, English note shown)', /[\u0B80-\u0BFF]/.test(await page.textContent('.foot-links a') ?? '') && /[\u0B80-\u0BFF]/.test(await page.textContent('#legalNote') ?? ''));
+  check('the legal page switcher works and the note goes away in English', await (async () => { await page.click('#langbar .lang-btn[data-code="en"]'); await page.waitForTimeout(300); return (await page.locator('#legalNote').count()) === 0 && (await page.textContent('.foot-links a')) === 'Terms & Conditions'; })());
+  await page.evaluate(() => localStorage.setItem('tak.lang', 'xx')); await page.goto(on.base + '/'); await page.waitForSelector('.welcome h1');
+  check('a broken saved value falls back to English', (await page.evaluate(() => document.documentElement.lang)) === 'en');
+  await ctx.close();
+}
+
+// ── 2. every language at every size: welcome, question, details, result with the checkout panel, footer ──
+for (const lang of LANGS) {
+  for (const size of SIZES) {
+    const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' }); // measured at rest, not mid-slide
+    await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
+    const page = await ctx.newPage();
+    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.route('https://sdk.cashfree.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.Cashfree=function(){return {checkout:function(){}}};' }));
+    const tag = `${lang.code}/${size.n}`;
+    await page.goto(on.base + '/'); await page.waitForSelector('.welcome h1');
+    check(`${tag}: welcome is in ${lang.code}`, lang.title.test(await page.textContent('.welcome h1') ?? ''));
+    check(`${tag}: welcome layout`, (await layoutProblems(page)).length === 0, (await layoutProblems(page)).join(' | '));
+    check(`${tag}: fonts`, (await fontProblems(page, lang.script)).length === 0, (await fontProblems(page, lang.script)).join(' | '));
+    await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-1-welcome.png`, fullPage: true });
+
+    await page.click('.welcome .btn'); await page.waitForSelector('.opt');
+    check(`${tag}: first question layout`, (await layoutProblems(page)).length === 0, (await layoutProblems(page)).join(' | '));
+    check(`${tag}: question fonts`, (await fontProblems(page, lang.script)).length === 0, (await fontProblems(page, lang.script)).join(' | '));
+    await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-2-question.png`, fullPage: true });
+
+    // answer everything with the longest options so the widest text is on screen at least once
+    for (let i = 0; i < 12 && !(await page.locator('#f-name').count()); i++) {
+      await page.waitForTimeout(900);
+      await page.evaluate(() => { const o = [...document.querySelectorAll<HTMLElement>('.opt')]; o.sort((a, b) => (b.textContent ?? '').length - (a.textContent ?? '').length)[0]?.click(); });
+      if (i % 2 === 0) { await page.waitForTimeout(300); const p = await layoutProblems(page); if (p.length) check(`${tag}: question ${i + 1} layout`, false, p.join(' | ')); }
+    }
+    await page.waitForSelector('#f-name');
+    await fillDetails(page);
+    const prob = await layoutProblems(page);
+    check(`${tag}: details form layout`, prob.length === 0, prob.join(' | '));
+    check(`${tag}: details form labels are translated`, (lang.code === 'en') || lang.title.test(await page.textContent('.form') ?? ''));
+    await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-3-details.png`, fullPage: true });
+    await page.click('button[type=submit]');
+    await page.waitForSelector('.checkout', { timeout: 60000 });
+    await page.waitForTimeout(400);
+    const rp = await layoutProblems(page);
+    check(`${tag}: result and checkout layout`, rp.length === 0, rp.join(' | '));
+    check(`${tag}: the three tiles and the buttons are in ${lang.code}`, (await page.locator('.tile').count()) === 3 && (lang.code === 'en' || (lang.title.test(await page.textContent('.tiles') ?? '') && lang.title.test(await page.textContent('.checkout') ?? ''))));
+    check(`${tag}: result fonts`, (await fontProblems(page, lang.script)).length === 0, (await fontProblems(page, lang.script)).join(' | '));
+    await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-4-result.png`, fullPage: true });
+    check(`${tag}: no console or page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+}
+
+// ── 3. switching in the middle keeps answers and the typed form; the language travels with every request ──
+{
+  const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const sent: { url: string; language?: string }[] = [];
+  page.on('request', (r) => {
+    if (r.method() !== 'POST' || !r.url().includes('/api/')) return;
+    let language: string | undefined; try { language = (JSON.parse(r.postData() ?? '{}') as { language?: string }).language; } catch { /* not JSON */ }
+    sent.push({ url: new URL(r.url()).pathname + new URL(r.url()).search, ...(language ? { language } : {}) });
+  });
+  await page.goto(off.base + '/'); await page.waitForSelector('.welcome h1');
+  await page.click('.welcome .btn'); await page.waitForSelector('.opt');
+  const titleEn = await page.textContent('.q-title');
+  await page.click('#langbar .lang-btn[data-code="hi"]'); await page.waitForTimeout(700);
+  check('switching on a question redraws that same question in the new language', (await page.textContent('.q-title')) !== titleEn && /[\u0900-\u097F]/.test(await page.textContent('.q-title') ?? '') && (await page.textContent('#steps'))?.includes('में से') === true);
+  await page.click('.opt >> nth=0'); await page.waitForTimeout(1500);
+  check('answering after the switch moves on in Hindi', /[\u0900-\u097F]/.test(await page.textContent('.q-title') ?? ''));
+  await finishQuiz(page);
+  await fillDetails(page);
+  await page.click('#langbar .lang-btn[data-code="te"]'); await page.waitForTimeout(700);
+  check('switching on the form keeps everything that was typed', (await page.inputValue('#f-name')) === 'Test Person' && (await page.inputValue('#f-date')) === '01/03/1988' && (await page.inputValue('#f-time')) === '06:20' && (await page.inputValue('#f-place')).startsWith('Hyderabad') && (await page.inputValue('#f-lat')) !== '' && (await page.getAttribute('.seg-btn[data-v="female"]', 'aria-pressed')) === 'true');
+  check('the form labels changed to Telugu', /[\u0C00-\u0C7F]/.test(await page.textContent('label[for="f-name"]') ?? ''));
+  check('there is no separate report-language picker any more', (await page.locator('#f-lang').count()) === 0);
+  await page.click('button[type=submit]'); await page.waitForSelector('.checkout', { timeout: 60000 });
+  const sum1 = sent.find((s) => s.url === '/api/report?format=summary');
+  check('the form is sent with the active language (te)', sum1?.language === 'te', JSON.stringify(sent));
+  check('the language switcher is gone once the form is submitted', await page.locator('#langbar').isHidden());
+  check('the result is in Telugu (the language chosen on the form)', /[\u0C00-\u0C7F]/.test(await page.textContent('.tiles') ?? '') && /[\u0C00-\u0C7F]/.test(await page.textContent('.result h2') ?? ''));
+  const dl = page.waitForEvent('download', { timeout: 120000 });
+  await page.click('.checkout > .actions .btn');
+  const file = await dl;
+  const last = sent.filter((s) => s.url === '/api/create-order' || s.url === '/api/report');
+  check('the download request carries the chosen language', last.at(-1)?.url === '/api/report' && last.at(-1)?.language === 'te' && last.some((s) => s.url === '/api/create-order' && s.language === 'te'), JSON.stringify(last));
+  check('the file name carries the language', file.suggestedFilename() === 'Tara-Astro-Kundli-2027-te.pdf', file.suggestedFilename());
+  await ctx.close();
+}
+
+// ── 4. coupon messages in the chosen language ──
+{
+  const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tak.lang', 'hi'); } catch { /* ignore */ } });
+  const page = await ctx.newPage();
+  await page.route('https://sdk.cashfree.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.Cashfree=function(){return {checkout:function(){}}};' }));
+  await page.goto(on.base + '/'); await page.waitForSelector('.welcome h1');
+  await runQuizToDetails(page); await fillDetails(page);
+  await page.click('button[type=submit]'); await page.waitForSelector('.checkout', { timeout: 60000 });
+  await page.fill('#co-code', 'WRONG'); await page.click('.co-coupon .btn');
+  await page.waitForSelector('.co-msg.bad'); 
+  check('a wrong coupon shows the Hindi message', /[\u0900-\u097F]/.test(await page.textContent('.co-msg.bad') ?? ''), await page.textContent('.co-msg.bad') ?? '');
+  await page.fill('#co-code', 'agnihotram'); await page.click('.co-coupon .btn'); await page.waitForSelector('.co-free:not([hidden])');
+  check('the free-access badge is in Hindi and there is no language switcher on this screen', /[\u0900-\u097F]/.test(await page.textContent('.co-free') ?? '') && await page.locator('#langbar').isHidden());
+  await page.screenshot({ path: `${SHOTS}/hi-phone-5-coupon.png`, fullPage: true });
+  await ctx.close();
+}
+
+await browser.close(); on.close(); off.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll language UI checks passed.');
+process.exit(failed ? 1 : 0);

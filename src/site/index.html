@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-meta>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -43,11 +43,12 @@
 </svg>
 
 <header class="top" id="top">
-  <button class="back" id="backBtn" type="button" aria-label="Previous question" hidden>
+  <button class="back" id="backBtn" type="button" aria-label="Previous question" data-i18n-aria="nav.back" hidden>
     <svg class="ic"><use href="#i-back"/></svg>
   </button>
   <div class="brand"><img class="brand-logo" src="/icon.png" alt="" width="34" height="34"><span class="brand-name">Tara Astro Kundli</span></div>
   <div class="steps" id="steps" hidden aria-live="polite"></div>
+  <nav class="langbar" id="langbar" aria-label="Language"></nav>
 </header>
 <div class="thread" id="thread" hidden aria-hidden="true"><i id="threadFill"></i></div>
 

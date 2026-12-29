@@ -20,6 +20,8 @@
     "check:payments": "tsx src/server/check-payments.ts",
     "check:checkout": "tsx src/server/check-checkout.ts",
     "check:pages": "tsx src/server/check-pages.ts",
+    "check:i18n": "tsx src/server/check-i18n.ts",
+    "check:i18n-ui": "tsx src/server/check-i18n-ui.ts",
     "prompt:show": "tsx src/engine/show-prompt.ts"
   },
   "dependencies": {

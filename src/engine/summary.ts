@@ -1,12 +1,14 @@
 /**
  * What the website shows right after the form: a name, three chart facts and a few teaser cards.
- * Everything here is computed from the person's own report data (English text; the site is English for now).
+ * Everything here is computed from the person's own report data, worded in the visitor's language (en, te, hi, ta; see content-summary.ts).
  * No category is chosen from age or answers except love, which is never offered under 21.
  */
 import { isAdult, nakshatraIndex, padaOf, signKeyAt } from '../astro';
-import { formatDate, monthLongName, NAKSHATRA_NAMES, PLANET_NAMES, SIGN_NAMES } from '../i18n';
+import { formatDate, monthLongName, NAKSHATRA_NAMES, SIGN_NAMES } from '../i18n';
 import type { OutlookCategory, ReportData } from '../types/report';
 import { JUPITER_CLASS, SATURN_CLASS } from './content';
+import { dashaLord, SUMMARY_WORDS } from './content-summary';
+import type { Lang } from '../types/report';
 
 export interface TeaserCard {
   /** Small label above the headline, e.g. "Your strongest window". */
@@ -30,18 +32,13 @@ export interface ReportSummary {
   };
 }
 
-const LABEL: Record<OutlookCategory, string> = {
-  career: 'career and work', finances: 'money', love: 'love and marriage', health: 'health', relationships: 'family and home',
+const monthsText = (from: number, to: number, lang: Lang): string =>
+  from === to ? monthLongName(from, lang) : SUMMARY_WORDS[lang].range(monthLongName(from, lang), monthLongName(to, lang));
+const dayText = (iso: string, lang: Lang): string => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  // English keeps the short form ("25 Jan"); the other languages use the full month name, which reads better than the locale's short forms.
+  return lang === 'en' ? formatDate(d, lang) : `${d.getUTCDate()} ${monthLongName(d.getUTCMonth() + 1, lang)}`;
 };
-
-const ordinal = (n: number): string => {
-  const v = n % 100;
-  const suffix = v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
-  return `${n}${suffix}`;
-};
-const monthsText = (from: number, to: number): string =>
-  from === to ? monthLongName(from, 'en') : `${monthLongName(from, 'en')} to ${monthLongName(to, 'en')}`;
-const dayText = (iso: string): string => formatDate(new Date(`${iso}T00:00:00Z`), 'en');
 
 interface Window {
   cat: OutlookCategory;
@@ -67,13 +64,14 @@ function bestWindow(cat: OutlookCategory, monthly: readonly number[]): Window {
   return { cat, from: best.from, to: best.to, rating: monthly[best.from - 1]! };
 }
 
-export function summarize(data: ReportData, asOf: string = new Date().toISOString().slice(0, 10)): ReportSummary {
+export function summarize(data: ReportData, lang: Lang = 'en', asOf: string = new Date().toISOString().slice(0, 10)): ReportSummary {
+  const w = SUMMARY_WORDS[lang];
   const moon = data.chart.planets.find((p) => p.planet === 'moon');
   if (!moon) throw new Error('moon missing');
   const lagnaSign = signKeyAt(Math.floor(data.chart.lagnaLongitude / 30));
   const moonKey = signKeyAt(Math.floor(moon.longitude / 30));
-  const moonSign = SIGN_NAMES[moonKey].en;
-  const zodiac = SIGN_NAMES[lagnaSign].en;
+  const moonSign = SIGN_NAMES[moonKey][lang];
+  const zodiac = SIGN_NAMES[lagnaSign][lang];
 
   // ── Card 1: the strongest window. The area they asked about comes first if it has a strong stretch. ──
   const adult = isAdult(data.person.birth.date, asOf);
@@ -83,16 +81,11 @@ export function summarize(data: ReportData, asOf: string = new Date().toISOStrin
   const asked = data.personal?.focus && cats.includes(data.personal.focus) ? windows.find((w) => w.cat === data.personal?.focus) : undefined;
   const best = asked && asked.rating >= 4 ? asked : [...windows].sort((a, b) => strength(b) - strength(a))[0]!;
   const strong = best.rating >= 4;
-  const when = monthsText(best.from, best.to);
-  const strongest: TeaserCard = {
-    tag: strong ? 'Your strongest window' : 'Your steadiest stretch',
-    headline: strong
-      ? `Your strongest ${LABEL[best.cat]} window opens in ${when}.`
-      : `Your steadiest stretch for ${LABEL[best.cat]} is ${when}.`,
-    text: strong
-      ? `Your chart rates ${when} at ${best.rating} out of 5 for ${LABEL[best.cat]}. That is a good time to act on plans you have been holding.`
-      : `No month is rated above ${best.rating} out of 5 for ${LABEL[best.cat]} this year, so steady effort works better than big moves. ${when} is your calmest stretch.`,
-  };
+  const when = monthsText(best.from, best.to, lang);
+  const label = w.label[best.cat];
+  const strongest: TeaserCard = strong
+    ? { tag: w.tagStrong, headline: w.strongHead(label, when), text: w.strongText(label, when, best.rating) }
+    : { tag: w.tagSteady, headline: w.steadyHead(label, when), text: w.steadyText(label, when, best.rating) };
 
   // ── Card 2: a Jupiter (or Saturn) opportunity, tied to the Moon sign. ──
   const periods = data.facts?.periods ?? [];
@@ -114,44 +107,23 @@ export function summarize(data: ReportData, asOf: string = new Date().toISOStrin
   const jup = stretch('jupiter');
   const sat = stretch('saturn');
   let opportunity: TeaserCard;
+  const maha = dashaLord(data.dasha.mahadasha, lang);
   if (jup) {
-    opportunity = {
-      tag: 'Your key opportunity',
-      headline: `Jupiter is on your side from ${dayText(jup.from)} to ${dayText(jup.to)}.`,
-      text: `Your Zodiac sign is ${zodiac} and your Moon sign is ${moonSign}. Jupiter, the planet of growth and good fortune, moves through ${SIGN_NAMES[jup.sign].en}, which is the ${ordinal(jup.house)} house from your Moon sign. That is one of its helpful places for you, so use this time for learning, saving and new beginnings.`,
-    };
+    opportunity = { tag: w.tagKey, headline: w.jupHead(dayText(jup.from, lang), dayText(jup.to, lang)), text: `${w.signs(zodiac, moonSign)} ${w.jupText(SIGN_NAMES[jup.sign][lang], jup.house)}` };
   } else if (sat) {
-    opportunity = {
-      tag: 'Your key opportunity',
-      headline: `Saturn rewards patient work from ${dayText(sat.from)} to ${dayText(sat.to)}.`,
-      text: `Your Zodiac sign is ${zodiac} and your Moon sign is ${moonSign}. Saturn, the planet of discipline, moves through ${SIGN_NAMES[sat.sign].en}, the ${ordinal(sat.house)} house from your Moon sign. That is a helpful place for you, so steady effort in this time is likely to pay off.`,
-    };
+    opportunity = { tag: w.tagKey, headline: w.satHead(dayText(sat.from, lang), dayText(sat.to, lang)), text: `${w.signs(zodiac, moonSign)} ${w.satText(SIGN_NAMES[sat.sign][lang], sat.house)}` };
   } else {
-    const maha = PLANET_NAMES[data.dasha.mahadasha].en;
-    opportunity = {
-      tag: 'Your key opportunity',
-      headline: `Your ${maha} Mahadasha shapes your 2027.`,
-      text: `Your Zodiac sign is ${zodiac} and your Moon sign is ${moonSign}. The ${maha} period you are in runs through 2027, and your report shows how to use each month of it well.`,
-    };
+    opportunity = { tag: w.tagKey, headline: w.mahaHead(maha), text: `${w.signs(zodiac, moonSign)} ${w.mahaText(maha)}` };
   }
 
   // ── Card 3: what the full report holds, with real counts. ──
-  const maha = PLANET_NAMES[data.dasha.mahadasha].en;
-  const inside = {
-    headline: 'Inside your full 7-page report',
-    items: [
-      'A note for each of the 12 months, with the planets behind it',
-      `${data.remedies.length} simple remedies, and your lucky colours, gem and number`,
-      `${data.muhurtham.length} favourable days (muhurtham) to plan around`,
-      `A full planet breakdown: Saturn, Jupiter, Rahu and Ketu, and your ${maha} dasha`,
-    ],
-  };
+  const inside = { headline: w.insideHead, items: w.inside(data.remedies.length, data.muhurtham.length, maha) };
 
   return {
     name: data.person.name.en,
     lagna: zodiac,
     moonSign,
-    nakshatra: NAKSHATRA_NAMES[nakshatraIndex(moon.longitude)]?.en ?? '',
+    nakshatra: NAKSHATRA_NAMES[nakshatraIndex(moon.longitude)]?.[lang] ?? '',
     pada: padaOf(moon.longitude),
     teaser: { strongest, opportunity, inside },
   };
