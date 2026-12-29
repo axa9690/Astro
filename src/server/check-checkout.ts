@@ -74,9 +74,20 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   const offTiles = await tileState(page);
   check('off (free launch): the tile details are clear from the start', !offTiles.locked && offTiles.filter === 'none' && offTiles.hintHidden && !offTiles.ariaHidden, JSON.stringify(offTiles));
   check('off: no coupon box and no price are shown', (await page.locator('.co-coupon, .co-price, .co-phone').count()) === 0);
+  const emailOff = await page.evaluate(() => {
+    // (no named helper functions in here: the test runner's bundler would inject a helper the page does not have)
+    const i = document.getElementById('co-email') as HTMLInputElement | null;
+    if (!i) return null;
+    const r = i.getBoundingClientRect(), b = document.querySelector('.checkout .actions .btn')!.getBoundingClientRect(), box = document.querySelector('.checkout')!.getBoundingClientRect();
+    return { value: i.value, ro: i.readOnly, ariaRo: i.getAttribute('aria-readonly'), vis: r.width > 0 && r.height > 0, label: document.querySelector('label[for="co-email"]')?.textContent ?? '', above: r.bottom <= b.top, inside: r.left >= box.left - 1 && r.right <= box.right + 1, color: getComputedStyle(i).color, cursor: getComputedStyle(i).cursor };
+  });
+  check('off: the typed email is shown in a read-only field above the button, with its label', !!emailOff && emailOff.value === 'buyer@example.com' && emailOff.ro && emailOff.ariaRo === 'true' && emailOff.vis && emailOff.above && emailOff.inside && emailOff.label === 'Your report will also be emailed to', JSON.stringify(emailOff));
+  await page.focus('#co-email'); await page.keyboard.type('zzz'); await page.keyboard.press('Backspace');
+  check('off: the email field cannot be edited', (await page.locator('#co-email').inputValue()) === 'buyer@example.com');
   const dl = page.waitForEvent('download', { timeout: 60000 });
   await page.click('.checkout .btn');
   const d = await dl;
+  check('off: the email stays on the report-ready screen, read-only, under the heading', (await page.locator('.co-ready + .co-email #co-email').count()) === 1 && (await page.locator('#co-email').inputValue()) === 'buyer@example.com' && (await page.locator('#co-email').evaluate((e) => (e as HTMLInputElement).readOnly)));
   check('off: the PDF downloads with the brand file name', d.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf', d.suggestedFilename());
   const readyHeading = await page.evaluate(() => { const e = document.querySelector('.co-ready') as HTMLElement | null; return e ? { size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight), tag: e.tagName, text: e.textContent } : null; });
   check('off: "Your full report is ready" is a large heading (25px or more on a phone, weight 600+)', !!readyHeading && readyHeading.size >= 25 && readyHeading.weight >= 600 && readyHeading.tag === 'H3', JSON.stringify(readyHeading));
@@ -99,6 +110,16 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   check('on: the charge is the launch price, not the regular price', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('99') && !((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('199'));
   check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('99'), label);
   check('on: coupon box, price and mobile field are shown', (await page.locator('.co-coupon').isVisible()) && (await page.locator('.co-price').isVisible()) && (await page.locator('.co-phone').isVisible()));
+  const closed = await page.evaluate(() => {
+    const row = document.getElementById('co-coupon-row')!, inp = document.getElementById('co-code')!, tg = document.getElementById('co-coupon-toggle')!;
+    return { rowHidden: row.hidden && row.getBoundingClientRect().height === 0, inputVisible: inp.getBoundingClientRect().height > 0, applyVisible: (row.querySelector('.btn') as HTMLElement).getBoundingClientRect().height > 0, toggle: tg.textContent, expanded: tg.getAttribute('aria-expanded'), tag: tg.tagName, toggleVisible: tg.getBoundingClientRect().height > 0 };
+  });
+  check('on: the coupon input and Apply are hidden by default; only the "Have a coupon code?" link shows', closed.rowHidden && !closed.inputVisible && !closed.applyVisible && closed.toggle === 'Have a coupon code?' && closed.expanded === 'false' && closed.tag === 'BUTTON' && closed.toggleVisible, JSON.stringify(closed));
+  const emailOn = await page.evaluate(() => { const i = document.getElementById('co-email') as HTMLInputElement | null; return i ? { v: i.value, ro: i.readOnly, vis: i.getBoundingClientRect().height > 0 } : null; });
+  check('on: the typed email is shown read-only before payment too', !!emailOn && emailOn.v === 'buyer@example.com' && emailOn.ro && emailOn.vis, JSON.stringify(emailOn));
+  await page.click('#co-coupon-toggle');
+  const opened = await page.evaluate(() => ({ rowVisible: document.getElementById('co-coupon-row')!.getBoundingClientRect().height > 0, expanded: document.getElementById('co-coupon-toggle')!.getAttribute('aria-expanded'), focused: document.activeElement?.id }));
+  check('on: clicking the link reveals the input (focused) and Apply', opened.rowVisible && opened.expanded === 'true' && opened.focused === 'co-code', JSON.stringify(opened));
   await page.screenshot({ path: '/tmp/pay-result.png', fullPage: true });
   const lockedTiles = await tileState(page);
   check('on: before payment the tile details are blurred (4px), not selectable and hidden from screen readers; headlines stay clear', lockedTiles.locked && lockedTiles.filter === 'blur(4px)' && lockedTiles.select === 'none' && lockedTiles.ariaHidden && lockedTiles.headingFilter === 'none' && !lockedTiles.hintHidden, JSON.stringify(lockedTiles));

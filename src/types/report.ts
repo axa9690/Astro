@@ -285,7 +285,8 @@ export interface ReportMeta {
 export interface Personalization {
   /** The life area they most want to know about; null for "just guide me". */
   focus: OutlookCategory | null;
-  second: OutlookCategory | null;
+  /** The other area that matters, or `all` for "All of the above" (every area other than the main one). */
+  second: OutlookCategory | 'all' | null;
   /** 1–12, or null. */
   keyMonth: number | null;
   deepDive?: DeepDive;

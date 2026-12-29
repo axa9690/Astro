@@ -47,10 +47,12 @@ export const REPORT_YEAR = 2027 as const;
 export interface QuizAnswers {
   focus?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'guide';
   age?: 'u21' | 'a21' | 'a31' | 'a46' | 'a60';
-  second?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'none';
+  /** `all` = "All of the above": every area besides the main one. */
+  second?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'all' | 'none';
   practice?: 'daily' | 'festivals' | 'rarely' | 'curious';
   /** Free-form ids from the question bank (e.g. "change", "uncertain"): stored for later use, never printed. */
   situation?: string;
+  /** What is on their mind about the main area; `all` = "All of the above" (a general plan for the whole area). */
   decision?: string;
   holdback?: string;
   /** 1–12. */
@@ -61,6 +63,10 @@ export interface QuizAnswers {
 const AREA_CATEGORY: Record<string, OutlookCategory | null> = {
   career: 'career', finances: 'finances', love: 'love', health: 'health', family: 'relationships', guide: null, none: null,
 };
+/** The report category for the "what else matters" answer; "All of the above" stays `all`. */
+function secondOf(second: QuizAnswers['second']): OutlookCategory | 'all' | null {
+  return second === 'all' ? 'all' : second ? (AREA_CATEGORY[second] ?? null) : null;
+}
 const REMEDY_COUNT: Record<string, number> = { daily: 4, festivals: 3, curious: 4, rarely: 2 };
 
 export function validateAnswers(a: QuizAnswers): string[] {
@@ -70,7 +76,7 @@ export function validateAnswers(a: QuizAnswers): string[] {
   };
   oneOf('focus', a.focus, ['career', 'finances', 'love', 'health', 'family', 'guide']);
   oneOf('age', a.age, ['u21', 'a21', 'a31', 'a46', 'a60']);
-  oneOf('second', a.second, ['career', 'finances', 'love', 'health', 'family', 'none']);
+  oneOf('second', a.second, ['career', 'finances', 'love', 'health', 'family', 'all', 'none']);
   oneOf('practice', a.practice, ['daily', 'festivals', 'rarely', 'curious']);
   for (const k of ['situation', 'decision', 'holdback'] as const) {
     if (a[k] !== undefined && !/^[a-z_]{1,24}$/.test(a[k] as string)) p.push(`answers.${k}: not a known option`);
@@ -216,7 +222,7 @@ function personalize(a: QuizAnswers, facts: FactsInput): Personalization {
   const focus = a.focus ? (AREA_CATEGORY[a.focus] ?? null) : null;
   return {
     focus,
-    second: a.second ? (AREA_CATEGORY[a.second] ?? null) : null,
+    second: secondOf(a.second),
     keyMonth: a.keyMonth ?? null,
     ...(focus ? { deepDive: deepDive(focus, a.decision, facts) } : {}),
   };
@@ -344,7 +350,7 @@ export function buildReport(input: PersonInput): ReportData {
   const quiz = input.answers
     ? {
         focus: input.answers.focus ? (AREA_CATEGORY[input.answers.focus] ?? null) : null,
-        second: input.answers.second ? (AREA_CATEGORY[input.answers.second] ?? null) : null,
+        second: secondOf(input.answers.second),
         ...(input.answers.decision ? { decision: input.answers.decision } : {}),
       }
     : undefined;

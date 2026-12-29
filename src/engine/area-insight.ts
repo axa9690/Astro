@@ -55,7 +55,7 @@ const toneOfHouse = (h: number): Tone => ([6, 8, 12].includes(h) ? 'hard' : [2, 
 
 export interface InsightContext {
   natalSigns: Record<PlanetKey, number>;
-  quiz?: { focus: OutlookCategory | null; second: OutlookCategory | null; decision?: string };
+  quiz?: { focus: OutlookCategory | null; second: OutlookCategory | 'all' | null; decision?: string };
 }
 
 export function areaInsight(cat: OutlookCategory, inp: FactsInput, ctx: InsightContext): AreaInsight {

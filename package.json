@@ -24,7 +24,8 @@
     "check:i18n": "tsx src/server/check-i18n.ts",
     "check:i18n-ui": "tsx src/server/check-i18n-ui.ts",
     "prompt:show": "tsx src/engine/show-prompt.ts",
-    "check:disclaimer": "tsx src/server/check-disclaimer.ts"
+    "check:disclaimer": "tsx src/server/check-disclaimer.ts",
+    "check:all-option": "tsx src/server/check-all-option.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",

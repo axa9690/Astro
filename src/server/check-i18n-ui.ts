@@ -238,6 +238,8 @@ for (const lang of LANGS) {
   await page.goto(on.base + '/'); await page.waitForSelector('.welcome h1');
   await runQuizToDetails(page); await fillDetails(page);
   await page.click('button[type=submit]'); await page.waitForSelector('.checkout', { timeout: 60000 });
+  check('the coupon box is closed until the "Have a coupon code?" link is clicked (Hindi)', await page.locator('#co-code').isHidden() && /[\u0900-\u097F]/.test(await page.textContent('#co-coupon-toggle') ?? ''));
+  await page.click('#co-coupon-toggle');
   await page.fill('#co-code', 'WRONG'); await page.click('.co-coupon .btn');
   await page.waitForSelector('.co-msg.bad'); 
   check('a wrong coupon shows the Hindi message', /[\u0900-\u097F]/.test(await page.textContent('.co-msg.bad') ?? ''), await page.textContent('.co-msg.bad') ?? '');
@@ -319,8 +321,8 @@ for (const lang of LANGS) {
   await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
   const page = await ctx.newPage();
   await page.goto(off.base + '/'); await page.waitForSelector('.welcome .btn'); await page.click('.welcome .btn');
-  // [option position (1-based), expected message key]: Health, age 46-60, "Hard to keep up", "Nothing else", "No, but I would like to learn"
-  const steps: Array<[number, string]> = [[4, 'toast.focus.health'], [4, 'toast.age.a46'], [3, 'toast.health.decision.hard'], [5, 'toast.second.none'], [4, 'toast.practice.curious']];
+  // [option position (1-based), expected message key]: Health, age 46-60, "Hard to keep up", "All of the above" (5th, the last), "No, but I would like to learn"
+  const steps: Array<[number, string]> = [[4, 'toast.focus.health'], [4, 'toast.age.a46'], [3, 'toast.health.decision.hard'], [5, 'toast.second.all'], [4, 'toast.practice.curious']];
   const seen: string[] = [];
   for (const [i, key] of steps) {
     await page.waitForSelector('.opt'); await page.waitForTimeout(150);

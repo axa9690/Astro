@@ -92,7 +92,7 @@ function areaOf(a) {
   const f = effectiveFocus(a);
   if (f !== 'guide') return f;
   const g = a['guide.decision'];
-  return g && !(g === 'love' && a.age === 'u21') ? g : 'guide';
+  return g && g !== 'all' && !(g === 'love' && a.age === 'u21') ? g : 'guide'; // "All of the above" keeps the broad guide-me report
 }
 
 /** The ordered ids of the questions this person will see, as far as their answers allow. */
@@ -114,7 +114,7 @@ function questionFor(id) {
     q.options = Object.entries(areas)
       .filter(([k, v]) => k !== f && k !== 'guide' && (adult || !v.adultsOnly))
       .map(area);
-    q.options.push({ id: 'none', label: t('q.second.opt.none') });
+    q.options.push({ id: 'all', label: t('q.second.opt.all') }); // no "nothing else" choice: "All of the above" is the last one
     q.title = f === 'guide' ? t('quiz.secondGuide') : t('q.second.title', { focus: shortArea(f) });
   } else {
     q.options = spec.options.map((oid) => ({ id: oid, label: t(`q.${id}.opt.${oid}`) }));
@@ -207,7 +207,7 @@ $('backBtn').addEventListener('click', back);
  * for example toast.career.decision.change). "Nothing in particular" on every follow-up question shares `toast.none`. Under 21 choosing love
  * gets one plain explanation instead. There is no random or rotating phrase: `npm run check:i18n` fails when an option has no message.
  */
-const toastKey = (id, optId) => (optId === 'none' && id.endsWith('.decision') ? 'toast.none' : `toast.${id}.${optId}`);
+const toastKey = (id, optId) => ((optId === 'none' || optId === 'all') && id.endsWith('.decision') ? `toast.${optId}` : `toast.${id}.${optId}`);
 function reactionFor(id, optId) {
   if (id === 'age' && optId === 'u21' && state.answers.focus === 'love') return t('quiz.ageLove');
   const key = toastKey(id, optId);
@@ -538,9 +538,21 @@ function checkoutPanel(body) {
   const couponInput = h('input', { id: 'co-code', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: t('co.codePh'), 'aria-label': t('co.codeAria') });
   const applyBtn = h('button', { class: 'btn ghost small', type: 'button' }, t('co.apply'));
   const phoneInput = h('input', { id: 'co-phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '20', placeholder: t('co.phonePh'), 'aria-label': t('co.phoneAria') });
-  const couponBox = paying ? h('div', { class: 'co-coupon' },
-    h('label', { for: 'co-code' }, t('co.haveCoupon')),
-    h('div', { class: 'co-row' }, couponInput, applyBtn)) : null;
+  // The coupon field stays out of sight until the person asks for it: a quiet "Have a coupon code?" link opens the input and Apply.
+  const couponRow = h('div', { class: 'co-row', id: 'co-coupon-row', hidden: true }, couponInput, applyBtn);
+  const couponToggle = h('button', { class: 'co-link', type: 'button', id: 'co-coupon-toggle', 'aria-expanded': 'false', 'aria-controls': 'co-coupon-row' }, t('co.haveCoupon'));
+  couponToggle.addEventListener('click', () => {
+    const open = couponRow.hidden;
+    couponRow.hidden = !open;
+    couponToggle.setAttribute('aria-expanded', String(open));
+    if (open) couponInput.focus();
+  });
+  const couponBox = paying ? h('div', { class: 'co-coupon' }, couponToggle, couponRow) : null;
+  // The address the report is emailed to, shown so the person can check it. It is plain text from the form (set with setAttribute, never as HTML) and cannot be edited here.
+  const typedEmail = typeof body?.contact?.email === 'string' ? body.contact.email : '';
+  const emailBox = typedEmail ? h('div', { class: 'co-email' },
+    h('label', { for: 'co-email' }, t('co.emailTo')),
+    h('input', { id: 'co-email', type: 'text', value: typedEmail, readonly: true, 'aria-readonly': 'true', autocomplete: 'off', spellcheck: 'false', 'data-readonly-email': '' })) : null;
   const phoneBox = paying ? h('div', { class: 'co-phone' },
     h('label', { for: 'co-phone' }, t('co.phone')),
     phoneInput, h('p', { class: 'fine' }, t('co.phoneNote'))) : null;
@@ -565,7 +577,7 @@ function checkoutPanel(body) {
     clearPending();
     const dl = h('a', { class: 'btn', href: url, download: fileName }, t('co.pdf'));
     const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, t('co.tab'));
-    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), h('div', { class: 'actions' }, dl, open), disclaimer);
+    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), emailBox, h('div', { class: 'actions' }, dl, open), disclaimer);
     dl.click(); // starts the download; the buttons stay for another try
   };
   const deliver = async (access) => {
@@ -623,7 +635,7 @@ function checkoutPanel(body) {
     terms: h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, t('co.termsLink')),
     privacy: h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, t('co.privacyLink')),
   })) : null;
-  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), disclaimer, terms, msg].filter(Boolean));
+  box.append(...[price, couponBox, badge, emailBox, phoneBox, h('div', { class: 'actions cta' }, main), disclaimer, terms, msg].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
 }

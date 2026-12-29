@@ -417,7 +417,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
       months: short && level >= 2 ? [] : p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
       cautionLabel: labels.caution,
       caution: p.caution[lang],
-      forYou: data.personal && (data.personal.focus === key || data.personal.second === key) ? labels.forYou : '',
+      forYou: data.personal && (data.personal.focus === key || data.personal.second === key || (data.personal.second === 'all' && data.personal.focus !== key)) ? labels.forYou : '',
     };
   };
 

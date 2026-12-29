@@ -470,6 +470,13 @@ export const DECISION_LABEL: Partial<Record<OutlookCategory, Record<string, Row>
   },
 };
 
+/**
+ * "All of the above" (quiz option `all`): the person ticked every concern listed for the area. The deep dive and the focus line name it
+ * generally, and the action step is the area's default step (DECISION_STEP has no `all` entry, so DEFAULT_STEP applies).
+ */
+export const ALL_LABEL: Row = ['Everything on your mind', 'మీ మనసులోని అన్ని విషయాలు', 'आपके मन की सभी बातें', 'உங்கள் மனதில் உள்ள அனைத்தும்'];
+for (const byOption of Object.values(DECISION_LABEL)) if (byOption) byOption.all = ALL_LABEL;
+
 /** One concrete step per option; a default per area when the person named nothing specific. */
 export const DECISION_STEP: Partial<Record<OutlookCategory, Record<string, Row>>> = {
   career: {

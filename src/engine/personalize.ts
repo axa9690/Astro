@@ -99,7 +99,7 @@ export function buildFacts(data: ReportData, lang: Lang, asOf: string): Facts {
     saturnTransit2027: data.transits.saturn.segments.map((s) => ({ ...s, houseFromMoon: houseFrom(SIGN_INDEX(s.sign), moonSign) })),
     jupiterTransit2027: data.transits.jupiter.segments.map((s) => ({ ...s, houseFromMoon: houseFrom(SIGN_INDEX(s.sign), moonSign) })),
     nodes: data.transits.nodes,
-    quizConcern: { main: data.personal?.focus ?? null, second: data.personal?.second ?? null, decision: data.personal?.deepDive?.question.en ?? null },
+    quizConcern: { main: data.personal?.focus ?? null, second: data.personal?.second === 'all' ? 'all the other areas (equally)' : (data.personal?.second ?? null), decision: data.personal?.deepDive?.question.en ?? null },
   };
 
   const glossary = {

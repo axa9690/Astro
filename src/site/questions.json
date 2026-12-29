@@ -58,6 +58,7 @@
         "promo",
         "start",
         "move",
+        "all",
         "none"
       ]
     },
@@ -68,6 +69,7 @@
         "invest",
         "loan",
         "venture",
+        "all",
         "none"
       ]
     },
@@ -78,6 +80,7 @@
         "bond",
         "marriage",
         "heal",
+        "all",
         "none"
       ]
     },
@@ -96,6 +99,7 @@
         "health",
         "settle",
         "celebrate",
+        "all",
         "none"
       ]
     },
@@ -106,7 +110,8 @@
         "career",
         "health",
         "family",
-        "love"
+        "love",
+        "all"
       ]
     },
     "second": {
