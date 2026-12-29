@@ -56,7 +56,7 @@ const missing = [...used].filter((k) => !(k in en));
 check(`all ${used.size} keys used by the pages and scripts exist`, missing.length === 0, missing.join(', '));
 for (const m of (await read('site.js')).matchAll(/notice\('(pay\.[a-zA-Z]+)'/g)) used.add(`${m[1]}.title`).add(`${m[1]}.text`);
 check('every notice has a title and a text', [...used].filter((k) => /^pay\.\w+\.(title|text)$/.test(k)).every((k) => k in en));
-const unused = keys.filter((k) => !used.has(k) && !/^(q\.|area\.|short\.|load\.\d|toast\.\d|pay\.\w+\.(title|text))/.test(k));
+const unused = keys.filter((k) => !used.has(k) && !/^(q\.|area\.|short\.|load\.\d|toast\.|pay\.\w+\.(title|text))/.test(k));
 check('no unused UI keys', unused.length === 0, unused.join(', '));
 
 // ── quiz structure: each id has its words ──
@@ -70,9 +70,22 @@ for (const [id, q] of Object.entries(qs.questions)) {
 check('every question, hint, option and life area has text', need.every((k) => k in en), need.filter((k) => !(k in en)).join(', '));
 check('questions.json holds no display text', !/"(title|label|reaction|loadingLines)"/.test(await read('questions.json')));
 check('no "prefer not to say" option or text anywhere', keys.every((k) => !/skip/i.test(k)) && LANGS.every((l) => !/prefer not to say/i.test(JSON.stringify(dicts[l]))) && !/skip/i.test(await read('questions.json')));
-check('the 6 pop-up phrases exist in every language and are 2 to 5 words each', LANGS.every((l) => [0, 1, 2, 3, 4, 5].every((i) => { const w = (dicts[l][`toast.${i}`] ?? '').trim().split(/\s+/).filter(Boolean).length; return w >= 2 && w <= 5; })) && !('toast.6' in en),
-  LANGS.map((l) => [0, 1, 2, 3, 4, 5].map((i) => `${l}${i}:${(dicts[l][`toast.${i}`] ?? '').trim().split(/\s+/).length}`).join(' ')).join(' | '));
-check('the English pop-ups are the upbeat ones asked for', en['toast.0'] === "Great! Let's see about it." && en['toast.1'] === 'Yeah! Of course.' && en['toast.2'] === 'Lovely, noted!' && en['toast.3'] === 'Got it! Moving ahead.');
+// ── pop-ups: one message for every option, written for that choice ──
+const optionIds = (q: { options: string | string[] }, id: string): string[] => {
+  if (Array.isArray(q.options)) return q.options;
+  if (q.options === 'focusAreas') return Object.keys(qs.focusAreas);
+  return [...Object.keys(qs.focusAreas).filter((a) => a !== 'guide'), 'none']; // otherAreas (the follow-up "what else matters")
+};
+const toastKeys: string[] = [];
+for (const [id, q] of Object.entries(qs.questions)) for (const o of optionIds(q, id)) toastKeys.push(o === 'none' && id.endsWith('.decision') ? 'toast.none' : `toast.${id}.${o}`);
+const uniqueToastKeys = [...new Set(toastKeys)];
+const wordCount = (l: (typeof LANGS)[number], k: string): number => (dicts[l][k] ?? '').trim().split(/\s+/).filter(Boolean).length;
+check('every option of every question has its own pop-up message in every language', LANGS.every((l) => uniqueToastKeys.every((k) => (dicts[l][k] ?? '').trim() !== '')), LANGS.flatMap((l) => uniqueToastKeys.filter((k) => !(dicts[l][k] ?? '').trim()).map((k) => `${l}:${k}`)).join(', '));
+check('every pop-up is 2 to 5 words in every language', LANGS.every((l) => uniqueToastKeys.every((k) => wordCount(l, k) >= 2 && wordCount(l, k) <= 5)), LANGS.flatMap((l) => uniqueToastKeys.filter((k) => wordCount(l, k) < 2 || wordCount(l, k) > 5).map((k) => `${l}:${k}=${wordCount(l, k)}`)).join(', '));
+check('there are no rotating or leftover pop-up keys', keys.filter((k) => k.startsWith('toast.')).every((k) => uniqueToastKeys.includes(k)) && !keys.some((k) => /^toast\.\d/.test(k)), keys.filter((k) => k.startsWith('toast.') && !uniqueToastKeys.includes(k)).join(', '));
+check('the pop-ups are different for different choices (no two options of one question share a message)', LANGS.every((l) => Object.entries(qs.questions).every(([id, q]) => { const m = optionIds(q, id).map((o) => dicts[l][o === 'none' && id.endsWith('.decision') ? 'toast.none' : `toast.${id}.${o}`]); return new Set(m).size === m.length; })));
+check('a few English pop-ups are the agreed ones', en['toast.focus.career'] === 'Career it is!' && en['toast.age.a46'] === 'Wisdom and experience!' && en['toast.career.decision.change'] === 'A fresh start!' && en['toast.health.decision.hard'] === "We'll go gently!" && en['toast.none'] === 'All good, noted!' && en['toast.practice.curious'] === "We'll help you learn!");
+check('the under-21 love explanation is the only longer pop-up', en['quiz.ageLove'] === "Love is for 21+. We'll show family instead.");
 check('5 loading lines', [0, 1, 2, 3, 4].every((i) => `load.${i}` in en));
 
 // ── the teaser in each language ──

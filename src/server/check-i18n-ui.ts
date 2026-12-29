@@ -197,7 +197,7 @@ for (const lang of LANGS) {
   await page.click('.opt >> nth=0'); await page.waitForTimeout(300);
   const hiDict = (await (await fetch(off.base + '/i18n/hi.json')).json()) as Record<string, string>;
   const pop = (await page.textContent('#reaction'))?.trim() ?? '';
-  check('the pop-up after an answer is one of the short Hindi phrases', [0, 1, 2, 3, 4, 5].some((i) => hiDict[`toast.${i}`] === pop) && pop.split(/\s+/).length <= 5, pop);
+  check('the pop-up after an answer is the Hindi message written for that option (Career)', pop === hiDict['toast.focus.career'] && pop.split(/\s+/).length <= 5, pop);
   await page.waitForTimeout(1200);
   check('answering after the switch moves on in Hindi', /[\u0900-\u097F]/.test(await page.textContent('.q-title') ?? ''));
   await finishQuiz(page);
@@ -301,6 +301,28 @@ for (const lang of LANGS) {
   await page.waitForSelector('.result .tiles', { timeout: 30000 });
   check(`email ${lang.code}: a valid address goes to the server with the teaser request`, posts.length >= 1 && posts[0]?.url === '/api/report?format=summary' && posts[0]?.email === 'buyer@example.com', JSON.stringify(posts));
   await ctx.close();
+}
+
+// ── 8. the pop-up is the message written for the option that was picked (never a random one) ──
+for (const lang of LANGS) {
+  const dict = (await (await fetch(off.base + `/i18n/${lang.code}.json`)).json()) as Record<string, string>;
+  const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
+  const page = await ctx.newPage();
+  await page.goto(off.base + '/'); await page.waitForSelector('.welcome .btn'); await page.click('.welcome .btn');
+  // [option position (1-based), expected message key]: Health, age 46-60, "Hard to keep up", "Nothing else", "No, but I would like to learn"
+  const steps: Array<[number, string]> = [[4, 'toast.focus.health'], [4, 'toast.age.a46'], [3, 'toast.health.decision.hard'], [5, 'toast.second.none'], [4, 'toast.practice.curious']];
+  const seen: string[] = [];
+  for (const [i, key] of steps) {
+    await page.waitForSelector('.opt'); await page.waitForTimeout(150);
+    await page.click(`.opt[data-i="${i}"]`); await page.waitForTimeout(200);
+    const said = ((await page.textContent('#reaction')) ?? '').trim();
+    seen.push(said);
+    check(`pop-up ${lang.code}: ${key}`, said === dict[key] && said !== '', `${said} != ${dict[key]}`);
+    await page.waitForTimeout(1300);
+  }
+  await ctx.close();
+  check(`pop-up ${lang.code}: five different answers gave five different messages`, new Set(seen).size === 5, seen.join(' | '));
 }
 
 await browser.close(); on.close(); off.close();

@@ -202,18 +202,26 @@ function back() {
 }
 $('backBtn').addEventListener('click', back);
 
-/** The pop-up after an answer: a short, upbeat line from a rotating pool (toast.0 ... toast.5), so neighbouring questions never repeat. Under 21 choosing love gets one plain explanation instead. */
-const TOAST_POOL = 6;
+/**
+ * The pop-up after an answer: a short upbeat line written for that exact choice (2-5 words, `toast.<question>.<option>` in the dictionaries,
+ * for example toast.career.decision.change). "Nothing in particular" on every follow-up question shares `toast.none`. Under 21 choosing love
+ * gets one plain explanation instead. There is no random or rotating phrase: `npm run check:i18n` fails when an option has no message.
+ */
+const toastKey = (id, optId) => (optId === 'none' && id.endsWith('.decision') ? 'toast.none' : `toast.${id}.${optId}`);
 function reactionFor(id, optId) {
   if (id === 'age' && optId === 'u21' && state.answers.focus === 'love') return t('quiz.ageLove');
-  return t(`toast.${state.step % TOAST_POOL}`);
+  const key = toastKey(id, optId);
+  if (has(key)) return t(key);
+  console.error(`missing pop-up message: ${key}`);
+  return '';
 }
 
 function commit(id, value) {
   state.answers[id] = value;
   if (id === 'focus' || id === 'age' || id === 'guide.decision') delete state.answers.second; // its options depend on these
   state.busy = true;
-  toast(reactionFor(id, value));
+  const say = reactionFor(id, value);
+  if (say) toast(say);
   setTimeout(() => { state.busy = false; next(); }, reduceMotion ? 300 : 950);
 }
 
