@@ -109,11 +109,11 @@ export function summarize(data: ReportData, lang: Lang = 'en', asOf: string = ne
   let opportunity: TeaserCard;
   const maha = dashaLord(data.dasha.mahadasha, lang);
   if (jup) {
-    opportunity = { tag: w.tagKey, headline: w.jupHead(dayText(jup.from, lang), dayText(jup.to, lang)), text: `${w.signs(zodiac, moonSign)} ${w.jupText(SIGN_NAMES[jup.sign][lang], jup.house)}` };
+    opportunity = { tag: w.tagKey, headline: w.jupHead(dayText(jup.from, lang), dayText(jup.to, lang)), text: w.jupText(SIGN_NAMES[jup.sign][lang], jup.house) };
   } else if (sat) {
-    opportunity = { tag: w.tagKey, headline: w.satHead(dayText(sat.from, lang), dayText(sat.to, lang)), text: `${w.signs(zodiac, moonSign)} ${w.satText(SIGN_NAMES[sat.sign][lang], sat.house)}` };
+    opportunity = { tag: w.tagKey, headline: w.satHead(dayText(sat.from, lang), dayText(sat.to, lang)), text: w.satText(SIGN_NAMES[sat.sign][lang], sat.house) };
   } else {
-    opportunity = { tag: w.tagKey, headline: w.mahaHead(maha), text: `${w.signs(zodiac, moonSign)} ${w.mahaText(maha)}` };
+    opportunity = { tag: w.tagKey, headline: w.mahaHead(maha), text: w.mahaText(maha) };
   }
 
   // ── Card 3: what the full report holds, with real counts. ──

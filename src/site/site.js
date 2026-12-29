@@ -86,13 +86,13 @@ function paintBackground() {
 const state = { data: null, places: [], answers: {}, order: [], step: 0, busy: false, summary: null, checkout: { paymentsEnabled: false, priceInr: 0, listPriceInr: 0, mode: 'sandbox' }, paidOrder: null, coupon: null, body: null, draft: null, screen: 'welcome', redraw: null };
 
 const shortArea = (f) => t(['career', 'finances', 'love', 'health', 'family'].includes(f) ? `short.${f}` : 'short.other');
-const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus && a.focus !== 'skip' ? a.focus : 'guide');
+const effectiveFocus = (a) => (a.focus === 'love' && a.age === 'u21' ? 'family' : a.focus ? a.focus : 'guide');
 /** The life area the person cares about most. For "guide me" it is the area they pick in the follow-up question. */
 function areaOf(a) {
   const f = effectiveFocus(a);
   if (f !== 'guide') return f;
   const g = a['guide.decision'];
-  return g && g !== 'skip' && !(g === 'love' && a.age === 'u21') ? g : 'guide';
+  return g && !(g === 'love' && a.age === 'u21') ? g : 'guide';
 }
 
 /** The ordered ids of the questions this person will see, as far as their answers allow. */
@@ -202,24 +202,19 @@ function back() {
 }
 $('backBtn').addEventListener('click', back);
 
+/** The pop-up after an answer: a short, upbeat line from a rotating pool (toast.0 ... toast.5), so neighbouring questions never repeat. Under 21 choosing love gets one plain explanation instead. */
+const TOAST_POOL = 6;
 function reactionFor(id, optId) {
   if (id === 'age' && optId === 'u21' && state.answers.focus === 'love') return t('quiz.ageLove');
-  const key = `q.${id}.react.${optId}`;
-  return has(key) ? t(key) : has(`q.${id}.react.default`) ? t(`q.${id}.react.default`) : t('quiz.noted');
+  return t(`toast.${state.step % TOAST_POOL}`);
 }
 
-function commit(id, q, value) {
+function commit(id, value) {
   state.answers[id] = value;
   if (id === 'focus' || id === 'age' || id === 'guide.decision') delete state.answers.second; // its options depend on these
   state.busy = true;
-  const text = value === 'skip' ? t('quiz.skipReact') : reactionFor(id, value);
-  toast(text);
+  toast(reactionFor(id, value));
   setTimeout(() => { state.busy = false; next(); }, reduceMotion ? 300 : 950);
-}
-
-function skipLink(id, q) {
-  return h('div', { class: 'actions' },
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => !state.busy && commit(id, q, 'skip') }, t('quiz.skip')));
 }
 
 function renderQuestion(id, index) {
@@ -239,14 +234,14 @@ function renderQuestion(id, index) {
         onclick: () => {
           if (state.busy) return;
           list.querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-checked', String(b === btn)));
-          commit(id, q, o.id);
+          commit(id, o.id);
         } },
         o.icon ? icon(o.icon, 'ic glyph') : null,
         h('span', { class: 'lbl' }, o.label),
         h('span', { class: 'num', 'aria-hidden': 'true' }, String(i + 1)));
       list.append(btn);
     });
-    return h('section', {}, ...head, list, skipLink(id, q));
+    return h('section', {}, ...head, list);
   }
 
   throw new Error(`unknown question type ${q.type}`);
@@ -348,7 +343,8 @@ function details() {
   place.addEventListener('focus', () => setTimeout(() => place.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250));
   const placeBox = h('div', { class: 'combo-wrap' }, place, listbox);
   adv.append(h('summary', {}, t('f.adv')),
-    h('div', { class: 'row3' }, h('div', {}, ...field(t('f.lat'), lat)), h('div', {}, ...field(t('f.lon'), lon)), h('div', {}, ...field(t('f.tz'), tz))));
+    h('div', { class: 'row3' }, h('div', {}, ...field(t('f.lat'), lat)), h('div', {}, ...field(t('f.lon'), lon)), h('div', {}, ...field(t('f.tz'), tz))),
+    h('p', { class: 'hint coord-hint' }, t('f.coordHint')));
   const errBox = h('div', { class: 'err', role: 'alert', hidden: true });
   const submit = h('button', { class: 'btn', type: 'submit' }, t('f.submit'));
   const form = h('form', { class: 'form', novalidate: true },
@@ -378,7 +374,7 @@ function details() {
 
 function compactAnswers() {
   const a = state.answers, f = effectiveFocus(a), area = areaOf(a);
-  const pick = (k) => (typeof a[k] === 'string' && a[k] !== 'skip' ? a[k] : undefined);
+  const pick = (k) => (typeof a[k] === 'string' ? a[k] : undefined);
   return {
     // "Guide me" becomes the area they chose in the follow-up question (if any).
     focus: f === 'guide' ? (area === 'guide' ? 'guide' : area) : f,
@@ -547,6 +543,7 @@ function checkoutPanel(body) {
     return t('co.btnPay', { price: rupees(cfg.priceInr) });
   };
   const refresh = () => {
+    syncTiles();
     main.textContent = label();
     badge.hidden = !coupon;
     if (price) price.classList.toggle('struck', !!coupon);
@@ -558,7 +555,7 @@ function checkoutPanel(body) {
     clearPending();
     const dl = h('a', { class: 'btn', href: url, download: fileName }, t('co.pdf'));
     const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, t('co.tab'));
-    box.replaceChildren(h('p', { class: 'co-msg ok' }, t('co.ready')), h('div', { class: 'actions' }, dl, open));
+    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), h('div', { class: 'actions' }, dl, open));
     dl.click(); // starts the download; the buttons stay for another try
   };
   const deliver = async (access) => {
@@ -621,6 +618,16 @@ function checkoutPanel(body) {
   return box;
 }
 
+/** The tile details are readable when no payment is needed (free launch), a free-access coupon was applied, or a PAID order was verified. */
+const isUnlocked = () => !state.checkout.paymentsEnabled || !!state.coupon || !!state.paidOrder;
+/** Blurs or reveals the tile details (a CSS filter with a short fade) to match the current access state. */
+function syncTiles() {
+  const locked = !isUnlocked();
+  document.querySelector('.tiles')?.classList.toggle('locked', locked);
+  const hint = document.querySelector('.unlock-hint'); if (hint) hint.hidden = !locked;
+  document.querySelectorAll('.tiles .detail').forEach((el) => { if (locked) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden'); });
+}
+
 function result(s, body) {
   state.screen = 'result';
   state.body = body;
@@ -631,16 +638,20 @@ function result(s, body) {
   const tz = s.teaser;
   const fact = (k, v) => h('div', { class: 'fact' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
   // All three insight tiles are visible at once; the buttons come right after them.
-  const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', {}, c.text) : null, extra);
-  const tiles = h('div', { class: 'tiles', role: 'list' },
+  // The headline of each tile is always clear. The detail under it (class "detail") is blurred until the report is unlocked (see syncTiles).
+  const tile = (c, extra) => h('article', { class: 'tile' }, h('div', { class: 'tag' }, c.tag), h('h3', {}, c.headline), c.text ? h('p', { class: 'detail' }, c.text) : null, extra);
+  const locked = !isUnlocked();
+  const tiles = h('div', { class: `tiles${locked ? ' locked' : ''}`, role: 'list' },
     tile(tz.strongest), tile(tz.opportunity),
-    tile({ tag: t('res.fullReport'), headline: tz.inside.headline }, h('ul', { class: 'inside' }, tz.inside.items.map((x) => h('li', {}, x)))));
+    tile({ tag: t('res.fullReport'), headline: tz.inside.headline }, h('ul', { class: 'inside detail' }, tz.inside.items.map((x) => h('li', {}, x)))));
   tiles.querySelectorAll('.tile').forEach((el) => el.setAttribute('role', 'listitem'));
+  tiles.querySelectorAll('.detail').forEach((el) => { if (locked) el.setAttribute('aria-hidden', 'true'); });
 
   const node = h('section', { class: 'result' },
     h('h2', {}, ...tNodes('res.title', { name: h('em', {}, s.name) })),
     h('div', { class: 'facts' }, fact(t('res.zodiac'), s.lagna), fact(t('res.moon'), s.moonSign), fact(t('res.star'), t('res.starValue', { star: s.nakshatra, pada: s.pada }))),
     tiles,
+    h('p', { class: 'unlock-hint', hidden: !locked }, t('res.unlock')),
     checkoutPanel(body),
     h('div', { class: 'actions again' }, h('button', { class: 'linkbtn', type: 'button', onclick: welcome }, t('res.again'))),
     h('p', { class: 'fine', style: 'text-align:center' }, t('res.privacy')));

@@ -46,6 +46,17 @@ async function quizToResult(page: Page, base: string): Promise<void> {
   await page.waitForSelector('.checkout', { timeout: 60000 });
 }
 
+
+/** The computed CSS filter of the first tile detail (after the 0.6 s fade) and whether the tiles are marked locked. */
+async function tileState(page: Page): Promise<{ filter: string; locked: boolean; hintHidden: boolean; ariaHidden: boolean; select: string; headingFilter: string }> {
+  await page.waitForTimeout(800);
+  return page.evaluate(() => {
+    const d = document.querySelector('.tiles .detail') as HTMLElement;
+    const hint = document.querySelector('.unlock-hint') as HTMLElement;
+    return { filter: getComputedStyle(d).filter, locked: !!document.querySelector('.tiles.locked'), hintHidden: hint.hidden === true, ariaHidden: d.getAttribute('aria-hidden') === 'true', select: getComputedStyle(d).userSelect, headingFilter: getComputedStyle(document.querySelector('.tile h3') as HTMLElement).filter };
+  });
+}
+
 const browser = await chromium.launch({ executablePath: process.env['CHROMIUM_PATH'], args: (process.env['CHROMIUM_ARGS'] ?? '').split(' ') });
 const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page.route('https://sdk.cashfree.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.Cashfree = function (c) { window.__cfMode = c.mode; return { checkout: function (o) { window.__cfOpts = o; location.href = '/?order_id=' + o.paymentSessionId.replace('session_', ''); } }; };` }));
@@ -60,11 +71,15 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await quizToResult(page, app.base);
   const label = (await page.locator('.checkout .btn').first().textContent()) ?? '';
   check('off: button says Download Full Report (Free Launch Access)', label.trim() === 'Download Full Report (Free Launch Access)', label);
+  const offTiles = await tileState(page);
+  check('off (free launch): the tile details are clear from the start', !offTiles.locked && offTiles.filter === 'none' && offTiles.hintHidden && !offTiles.ariaHidden, JSON.stringify(offTiles));
   check('off: no coupon box and no price are shown', (await page.locator('.co-coupon, .co-price, .co-phone').count()) === 0);
   const dl = page.waitForEvent('download', { timeout: 60000 });
   await page.click('.checkout .btn');
   const d = await dl;
   check('off: the PDF downloads with the brand file name', d.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf', d.suggestedFilename());
+  const readyHeading = await page.evaluate(() => { const e = document.querySelector('.co-ready') as HTMLElement | null; return e ? { size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight), tag: e.tagName, text: e.textContent } : null; });
+  check('off: "Your full report is ready" is a large heading (25px or more on a phone, weight 600+)', !!readyHeading && readyHeading.size >= 25 && readyHeading.weight >= 600 && readyHeading.tag === 'H3', JSON.stringify(readyHeading));
   check('off: Cashfree was never contacted', cashfreeCalls === 0 && !requests.some((u) => u.includes('cashfree')));
   check('off: no coupon code or secret appears in any page script', !(await Promise.all(['/site.js', '/index.html'].map((p) => fetch(app.base + p).then((r) => r.text())))).join('').match(/AGNIHOTRAM|secret-key/i));
   await page.close(); app.close();
@@ -85,16 +100,22 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('99'), label);
   check('on: coupon box, price and mobile field are shown', (await page.locator('.co-coupon').isVisible()) && (await page.locator('.co-price').isVisible()) && (await page.locator('.co-phone').isVisible()));
   await page.screenshot({ path: '/tmp/pay-result.png', fullPage: true });
+  const lockedTiles = await tileState(page);
+  check('on: before payment the tile details are blurred (4px), not selectable and hidden from screen readers; headlines stay clear', lockedTiles.locked && lockedTiles.filter === 'blur(4px)' && lockedTiles.select === 'none' && lockedTiles.ariaHidden && lockedTiles.headingFilter === 'none' && !lockedTiles.hintHidden, JSON.stringify(lockedTiles));
+  check('on: all three tiles have a blurred detail (two sentences and the list)', (await page.locator('.tiles.locked .detail').count()) === 3);
 
   // wrong coupon
   await page.fill('#co-code', 'nope'); await page.click('.co-row .btn');
   await page.waitForSelector('.co-msg.bad');
+  check('coupon: a wrong code keeps the tiles blurred', (await tileState(page)).locked);
   check('coupon: a wrong code shows an error and keeps the paid button', ((await page.locator('.co-msg').textContent()) ?? '').includes('not valid') && ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('Get Full Report'));
   // right coupon (lower case and spaces)
   await page.fill('#co-code', '  agnihotram '); await page.click('.co-row .btn');
   await page.waitForSelector('.co-free:not([hidden])');
   check('coupon: shows 100% Discount Applied', ((await page.locator('.co-free').textContent()) ?? '').includes('100% Discount Applied'));
   check('coupon: the button becomes Download Full Report and the phone/coupon boxes hide', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').trim() === 'Download Full Report' && !(await page.locator('.co-phone').isVisible()));
+  const revealed = await tileState(page);
+  check('coupon: the tile details are revealed at once', !revealed.locked && revealed.filter === 'none' && revealed.hintHidden && !revealed.ariaHidden, JSON.stringify(revealed));
   await page.screenshot({ path: '/tmp/pay-coupon.png', fullPage: true });
   const callsBefore = cashfreeCalls;
   const dl = page.waitForEvent('download', { timeout: 60000 });
@@ -110,6 +131,7 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page2.click('.checkout > .actions .btn');
   await page2.waitForSelector('.co-msg.bad');
   check('pay: without a mobile number it asks for one and makes no order', ((await page2.locator('.co-msg').textContent()) ?? '').includes('mobile number') && orders.size === 0);
+  check('pay: a fresh result starts blurred again', (await tileState(page2)).locked);
   await page2.fill('#co-phone', '98765 43210');
   // the stubbed SDK "redirects" to the return page; the order is still ACTIVE at first
   await page2.click('.checkout > .actions .btn');
@@ -126,6 +148,8 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page2.click('text=Check again');
   const d2 = await dl2;
   check('return: a PAID order restores the details and downloads the PDF', d2.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf');
+  const paidTiles = await tileState(page2);
+  check('return: a verified PAID order shows the tile details clear', !paidTiles.locked && paidTiles.filter === 'none', JSON.stringify(paidTiles));
   check('return: stored birth details were removed after the download', (await page2.evaluate(() => localStorage.getItem('tak.pending'))) === null);
   await page2.screenshot({ path: '/tmp/pay-ready.png', fullPage: true });
 

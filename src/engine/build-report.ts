@@ -43,7 +43,7 @@ import * as P from './content-personal';
 
 export const REPORT_YEAR = 2027 as const;
 
-/** Answers from the website quiz. Every field is optional; `skip` answers are simply left out. */
+/** Answers from the website quiz. Every field is optional (a field the visitor did not answer is simply left out). */
 export interface QuizAnswers {
   focus?: 'career' | 'finances' | 'love' | 'health' | 'family' | 'guide';
   age?: 'u21' | 'a21' | 'a31' | 'a46' | 'a60';

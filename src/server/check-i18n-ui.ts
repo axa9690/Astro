@@ -135,6 +135,7 @@ for (const lang of LANGS) {
     await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-1-welcome.png`, fullPage: true });
 
     await page.click('.welcome .btn'); await page.waitForSelector('.opt');
+    check(`${tag}: no "prefer not to say" button on a question`, (await page.locator('.actions .btn, .skip').count()) === 0 && !/prefer not to say/i.test(await page.textContent('body') ?? ''));
     check(`${tag}: first question layout`, (await layoutProblems(page)).length === 0, (await layoutProblems(page)).join(' | '));
     check(`${tag}: question fonts`, (await fontProblems(page, lang.script)).length === 0, (await fontProblems(page, lang.script)).join(' | '));
     await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-2-question.png`, fullPage: true });
@@ -147,9 +148,23 @@ for (const lang of LANGS) {
     }
     await page.waitForSelector('#f-name');
     await fillDetails(page);
+    await page.click('details.adv > summary'); await page.waitForTimeout(150);
     const prob = await layoutProblems(page);
     check(`${tag}: details form layout`, prob.length === 0, prob.join(' | '));
+    const geo = await page.evaluate(() => {
+      // (no named helper functions in here: the test runner's bundler would inject a helper the page does not have)
+      const lat = document.getElementById('f-lat')!.getBoundingClientRect(), lon = document.getElementById('f-lon')!.getBoundingClientRect(), tz = document.getElementById('f-tz')!.getBoundingClientRect();
+      const labLat = document.querySelector('label[for="f-lat"]')!.getBoundingClientRect(), labLon = document.querySelector('label[for="f-lon"]')!.getBoundingClientRect();
+      const hint = document.querySelector('.coord-hint')!.getBoundingClientRect();
+      return { latTop: lat.top, lonTop: lon.top, tzTop: tz.top, latH: lat.height, lonH: lon.height, labLat: labLat.top, labLon: labLon.top, hintTop: hint.top, lowest: Math.max(lat.bottom, lon.bottom, tz.bottom), latLeft: lat.left, lonLeft: lon.left, tzLeft: tz.left, hintH: hint.height };
+    });
+    const wide = size.width >= 640;
+    check(`${tag}: latitude and longitude inputs and labels sit on one line`, Math.abs(geo.latTop - geo.lonTop) <= 1 && Math.abs(geo.labLat - geo.labLon) <= 1 && geo.latH === geo.lonH && geo.lonLeft > geo.latLeft, JSON.stringify(geo));
+    check(`${tag}: time zone ${wide ? 'is on the same line' : 'is on its own full-width line'}`, wide ? Math.abs(geo.tzTop - geo.latTop) <= 1 : geo.tzTop > geo.latTop + geo.latH, JSON.stringify(geo));
+    check(`${tag}: the north/east helper is one full-width line below the inputs`, geo.hintTop >= geo.lowest, JSON.stringify(geo));
     check(`${tag}: details form labels are translated`, (lang.code === 'en') || lang.title.test(await page.textContent('.form') ?? ''));
+    const segBroken = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.seg-btn')].filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length > 1; }).map((b) => b.textContent));
+    check(`${tag}: the Gender button words stay on one line`, segBroken.length === 0, segBroken.join(','));
     await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-3-details.png`, fullPage: true });
     await page.click('button[type=submit]');
     await page.waitForSelector('.checkout', { timeout: 60000 });
@@ -179,7 +194,11 @@ for (const lang of LANGS) {
   const titleEn = await page.textContent('.q-title');
   await page.click('#langbar .lang-btn[data-code="hi"]'); await page.waitForTimeout(700);
   check('switching on a question redraws that same question in the new language', (await page.textContent('.q-title')) !== titleEn && /[\u0900-\u097F]/.test(await page.textContent('.q-title') ?? '') && (await page.textContent('#steps'))?.includes('में से') === true);
-  await page.click('.opt >> nth=0'); await page.waitForTimeout(1500);
+  await page.click('.opt >> nth=0'); await page.waitForTimeout(300);
+  const hiDict = (await (await fetch(off.base + '/i18n/hi.json')).json()) as Record<string, string>;
+  const pop = (await page.textContent('#reaction'))?.trim() ?? '';
+  check('the pop-up after an answer is one of the short Hindi phrases', [0, 1, 2, 3, 4, 5].some((i) => hiDict[`toast.${i}`] === pop) && pop.split(/\s+/).length <= 5, pop);
+  await page.waitForTimeout(1200);
   check('answering after the switch moves on in Hindi', /[\u0900-\u097F]/.test(await page.textContent('.q-title') ?? ''));
   await finishQuiz(page);
   await fillDetails(page);
@@ -217,6 +236,46 @@ for (const lang of LANGS) {
   check('the free-access badge is in Hindi and there is no language switcher on this screen', /[\u0900-\u097F]/.test(await page.textContent('.co-free') ?? '') && await page.locator('#langbar').isHidden());
   await page.screenshot({ path: `${SHOTS}/hi-phone-5-coupon.png`, fullPage: true });
   await ctx.close();
+}
+
+// ── 5. the contact page: the email is on one line at every width, in every saved language ──
+for (const lang of LANGS) {
+  for (const width of [320, 360, 390, 600, 720, 768, 900, 1024, 1280]) {
+    const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width, height: 800 }, reducedMotion: 'reduce' });
+    await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
+    const page = await ctx.newPage();
+    await page.goto(on.base + '/contact'); await page.waitForSelector('.card .email'); await page.waitForFunction((c) => document.documentElement.lang === c, lang.code);
+    const r = await page.evaluate(() => {
+      const e = document.querySelector('.card .email') as HTMLElement; const card = e.closest('.card') as HTMLElement;
+      const cs = getComputedStyle(e);
+      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.7;
+      const range = document.createRange(); range.selectNodeContents(e);
+      return { lines: Math.round(e.getBoundingClientRect().height / lineH), text: e.textContent, sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, font: parseFloat(cs.fontSize), cardW: card.clientWidth, textW: range.getBoundingClientRect().width };
+    });
+    check(`contact ${lang.code}/${width}px: the email sits on one line inside its tile`, r.lines === 1 && !r.sideways && r.textW <= r.cardW - 36, JSON.stringify(r));
+    if (lang.code === 'en' || width === 360 || width === 1280) await page.screenshot({ path: `${SHOTS}/contact-${lang.code}-${width}.png`, fullPage: true });
+    await ctx.close();
+  }
+}
+
+// ── 6. the welcome screen: the Begin button is above the fold on common phone, laptop and desktop heights; the logo is small ──
+const FOLD_SIZES = [{ n: 'iPhone SE', w: 375, h: 667 }, { n: 'small Android', w: 360, h: 640 }, { n: 'iPhone 14', w: 390, h: 844 }, { n: 'small laptop', w: 1366, h: 640 }, { n: 'laptop', w: 1366, h: 768 }, { n: 'desktop', w: 1440, h: 900 }];
+for (const lang of LANGS) {
+  for (const sz of FOLD_SIZES) {
+    const ctx = await browser.newContext({ extraHTTPHeaders: addr(), viewport: { width: sz.w, height: sz.h }, reducedMotion: 'reduce' });
+    await ctx.addInitScript((c) => { try { localStorage.setItem('tak.lang', c); } catch { /* ignore */ } }, lang.code);
+    const page = await ctx.newPage();
+    await page.goto(on.base); await page.waitForSelector('.welcome .btn'); await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const btn = document.querySelector('.welcome .btn')!.getBoundingClientRect(); const logo = document.querySelector('.hero-logo') as HTMLImageElement; const lr = logo.getBoundingClientRect();
+      return { bottom: Math.round(btn.bottom), top: Math.round(btn.top), vh: window.innerHeight, logoW: Math.round(lr.width), logoH: Math.round(lr.height), logoLeft: Math.round(lr.left), logoRight: Math.round(window.innerWidth - lr.right), loaded: logo.complete && logo.naturalWidth >= 2 * lr.width };
+    });
+    const tag = `welcome ${lang.code} ${sz.n} ${sz.w}x${sz.h}`;
+    check(`${tag}: the Begin button is fully above the fold`, r.top >= 0 && r.bottom <= r.vh, JSON.stringify(r));
+    check(`${tag}: the logo is ${sz.w < 700 ? '84-112' : '100-140'}px, square, centred and sharp`, r.logoW >= (sz.w < 700 ? 84 : 100) && r.logoW <= (sz.w < 700 ? 112 : 140) && Math.abs(r.logoW - r.logoH) <= 1 && Math.abs(r.logoLeft - r.logoRight) <= 2 && r.loaded, JSON.stringify(r));
+    if (lang.code === 'en' || sz.n === 'small Android') await page.screenshot({ path: `${SHOTS}/welcome-${lang.code}-${sz.w}x${sz.h}.png` });
+    await ctx.close();
+  }
 }
 
 await browser.close(); on.close(); off.close();

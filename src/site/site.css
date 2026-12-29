@@ -109,20 +109,24 @@ a.btn.ghost { color: var(--gold-bright); }
 :focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
 
 /* ── welcome ── */
-.welcome { text-align: center; padding-top: clamp(6px, 3vh, 30px); }
-.hero-logo { display: block; width: clamp(190px, 46vw, 300px); height: auto; margin: 0 auto 4px; filter: drop-shadow(0 0 28px rgba(255, 210, 63, .35)); }
+.welcome { text-align: center; padding-top: clamp(0px, 1vh, 10px); }
+/* Logo: about 100px on phones, 120-140px on desktop; the height limit keeps the Begin button above the fold on short screens. */
+.hero-logo { display: block; width: clamp(84px, min(28vw, 16vh), 140px); height: auto; aspect-ratio: 1; margin: 0 auto 2px; filter: drop-shadow(0 0 28px rgba(255, 210, 63, .35)); }
 .hero-diya { width: clamp(120px, 28vw, 170px); margin: 0 auto 6px; filter: drop-shadow(0 0 26px rgba(255, 210, 63, .4)); }
 .hero-diya .flame { transform-origin: 50% 90%; animation: flicker 2.4s ease-in-out infinite; }
 @keyframes flicker { 0%,100% { transform: scale(1, 1) skewX(0); } 25% { transform: scale(.96, 1.05) skewX(-2deg); } 55% { transform: scale(1.03, .97) skewX(2deg); } 80% { transform: scale(.98, 1.03) skewX(-1deg); } }
-.blessing { font: 600 clamp(15px, 3.8vw, 19px)/1.7 "Noto Sans Devanagari", var(--ui); color: var(--gold-bright); margin: 0 0 4px; }
+.blessing { font: 600 clamp(14px, 3.6vw, 18px)/1.5 "Noto Sans Devanagari", var(--ui); color: var(--gold-bright); margin: 0; }
 .blessing small { display: block; font-size: .8em; color: var(--muted); font-weight: 400; }
-.welcome h1 { font-size: clamp(2.3rem, 8.4vw, 4.4rem); line-height: 1.04; margin-top: 12px; background: linear-gradient(180deg, #fff3bf, var(--gold) 70%, #a97a1c); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.welcome .lede { max-width: 31em; margin: 14px auto 0; font: 500 clamp(1.1rem, 3.4vw, 1.4rem)/1.4 var(--display); font-style: italic; color: #ecd9a0; }
+.welcome h1 { font-size: clamp(2rem, min(8.4vw, 7.4vh), 4.4rem); line-height: 1.04; margin-top: clamp(4px, 1.2vh, 12px); background: linear-gradient(180deg, #fff3bf, var(--gold) 70%, #a97a1c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.welcome .lede { max-width: 31em; margin: clamp(6px, 1.4vh, 14px) auto 0; font: 500 clamp(1.02rem, min(3.4vw, 3.2vh), 1.4rem)/1.35 var(--display); font-style: italic; color: #ecd9a0; }
 .langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 22px 0 6px; }
 .chip { font: 500 13px/1 var(--ui); padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
 .chip[aria-pressed="true"] { color: #1a1204; background: var(--gold); border-color: var(--gold); font-weight: 600; }
 .chip[disabled] { opacity: .55; }
-.fine { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+.fine { font-size: .8rem; color: var(--muted); margin-top: clamp(4px, 1vh, 10px); }
+/* Welcome screen: tighter vertical rhythm so the Begin button stays above the fold. */
+.welcome .kolam { margin: clamp(6px, 1.4vh, 14px) auto clamp(6px, 1.6vh, 16px); }
+.welcome .actions { margin-top: clamp(10px, 2.4vh, 22px); }
 .gopuram { display: block; width: min(560px, 100%); margin: 26px auto 0; color: var(--gold-deep); opacity: .85; }
 
 /* ── option cards ── */
@@ -164,10 +168,15 @@ a.btn.ghost { color: var(--gold-bright); }
 .form input:focus, .form select:focus { outline: none; border-color: var(--yellow); box-shadow: var(--glow); }
 .form input[aria-invalid="true"] { border-color: #ff7a59; }
 .row2 { display: grid; gap: 12px; grid-template-columns: 1fr; }
-.row3 { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.row3 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: end; } /* latitude and longitude side by side; inputs share one baseline */
+.row3 > div:last-child { grid-column: 1 / -1; }
+.row3 label { min-height: 1.3em; }
+.coord-hint { margin: 8px 0 0; }
 @media (max-width: 639px) {
-  .row2, .row3 { row-gap: 0; }
-  .row2 > div > label:first-child, .row3 > div > label:first-child { margin-top: 14px; }
+  .row2 { row-gap: 0; }
+  .row2 > div > label:first-child { margin-top: 14px; }
+  .row3 { row-gap: 0; }
+  .row3 > div > label:first-child { margin-top: 14px; }
 }
 .hint { font-size: .8rem; color: var(--muted); margin-top: 6px; }
 details.adv { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 10px; }
@@ -217,13 +226,14 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
   .opts.icons { grid-template-columns: repeat(3, 1fr); }
   .row2 { grid-template-columns: 1fr 1fr; }
   .row3 { grid-template-columns: 1fr 1fr 1.3fr; }
+  .row3 > div:last-child { grid-column: auto; }
 }
 @media (min-width: 1024px) {
   #stage { padding-top: clamp(24px, 6vh, 64px); }
   .opt { font-size: 1.22rem; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .hero-diya { width: 80px; } .hero-logo { width: 170px; } .brand-name { letter-spacing: .12em; font-size: 12px; } .gopuram { display: none; } .q-title { font-size: 1.6rem; } .kolam { margin: 8px auto 12px; }
+  .hero-diya { width: 80px; } .brand-name { letter-spacing: .12em; font-size: 12px; } .gopuram { display: none; } .q-title { font-size: 1.6rem; } .kolam { margin: 8px auto 12px; }
 }
 @media (hover: none) { .opt:hover { transform: none; box-shadow: none; border-color: var(--line); } }
 @media (prefers-reduced-motion: reduce) {
@@ -328,7 +338,28 @@ html:is(:lang(te), :lang(hi), :lang(ta)) .load-line { min-height: 3.2em; }
 .lede, .q-title, .tile h3, h1, h2 { text-wrap: balance; }
 html:is(:lang(te), :lang(hi), :lang(ta)) .fact .k { font-size: 12px; }
 html:is(:lang(te), :lang(hi), :lang(ta)) .tile .tag { font-size: 12px; }
-html:is(:lang(te), :lang(hi), :lang(ta)) .welcome h1 { font-size: clamp(1.9rem, 7vw, 3.4rem); padding-bottom: .1em; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .welcome h1 { font-size: clamp(1.6rem, min(6.6vw, 6.2vh), 3.4rem); padding-bottom: .1em; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .welcome .lede { font-size: clamp(.95rem, min(3.3vw, 2.9vh), 1.3rem); line-height: 1.5; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .welcome .fine { font-size: .76rem; line-height: 1.5; }
 h1, h2, h3, .tile p, .tile li, .co-price, .opt { overflow-wrap: anywhere; }
 /* The display face draws old-style digits (a small "1" looks like a letter I next to Indian text); use lining digits in te/hi/ta. */
 html:is(:lang(te), :lang(hi), :lang(ta)) :is(h1, h2, h3, .fact .v, .lede, .load-line, .reaction, em) { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
+
+/* ── teaser blur until the report is unlocked (payment verified, free coupon, or free launch) ── */
+.tiles .detail { transition: filter .6s var(--ease), opacity .6s var(--ease); }
+.tiles.locked .detail { filter: blur(4px); opacity: .85; -webkit-user-select: none; user-select: none; pointer-events: none; }
+.unlock-hint { margin: 14px auto 0; text-align: center; max-width: 34em; font-size: .92rem; color: var(--gold-bright); }
+.unlock-hint[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .tiles .detail { transition: none; } }
+
+/* ── "Your full report is ready" ── */
+.checkout .co-msg.co-ready {
+  margin: 8px 0 0; padding: 14px 12px; text-align: center; border-width: 1px;
+  font: 600 clamp(1.6rem, 5.6vw, 2.2rem)/1.25 var(--display); letter-spacing: .03em; color: var(--yellow);
+  text-shadow: 0 0 22px rgba(255, 210, 63, .28);
+}
+html:is(:lang(te), :lang(hi), :lang(ta)) .checkout .co-msg.co-ready { letter-spacing: normal; line-height: 1.5; font-size: clamp(1.45rem, 5vw, 2rem); }
+.tile p { margin: 0; }
+/* Gender buttons: short words must not break in the middle (Tamil "மற்றவை" on a 360px phone). */
+.seg-btn { overflow-wrap: normal; word-break: keep-all; padding: 0 6px; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .seg-btn { font-size: .95rem; line-height: 1.3; }

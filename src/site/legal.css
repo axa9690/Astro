@@ -27,6 +27,9 @@
 .card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8, 6, 3, .55); }
 .card h2 { font-size: 1.15rem; margin: 0 0 .3em; padding: 0; }
 .card p { margin: .35em 0; }
-@media (min-width: 720px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+/* The email address never wraps: it gets the widest tile and scales down on very narrow screens. */
+.card .email { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; font-size: clamp(.78rem, 4.1vw, 1rem); }
+@media (min-width: 720px) { .cards { grid-template-columns: 1fr 1fr; } .cards > .card:first-child { grid-column: 1 / -1; } }
+@media (min-width: 900px) { .cards { grid-template-columns: 1.5fr 1fr 1fr; } .cards > .card:first-child { grid-column: auto; } }
 
 .legal-note { margin: 0 0 1em; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(8, 6, 3, .55); color: var(--gold-bright); font-size: .9rem; }
