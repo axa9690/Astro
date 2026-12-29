@@ -545,6 +545,7 @@ function checkoutPanel(body) {
     h('label', { for: 'co-phone' }, t('co.phone')),
     phoneInput, h('p', { class: 'fine' }, t('co.phoneNote'))) : null;
   const badge = h('p', { class: 'co-free', hidden: true }, t('co.free100'));
+  const disclaimer = h('p', { class: 'co-disclaimer', id: 'co-disclaimer' }, t('co.disclaimer'));
 
   const label = () => {
     if (!paying) return t('co.btnLaunch');
@@ -564,7 +565,7 @@ function checkoutPanel(body) {
     clearPending();
     const dl = h('a', { class: 'btn', href: url, download: fileName }, t('co.pdf'));
     const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, t('co.tab'));
-    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), h('div', { class: 'actions' }, dl, open));
+    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), h('div', { class: 'actions' }, dl, open), disclaimer);
     dl.click(); // starts the download; the buttons stay for another try
   };
   const deliver = async (access) => {
@@ -622,7 +623,7 @@ function checkoutPanel(body) {
     terms: h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, t('co.termsLink')),
     privacy: h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, t('co.privacyLink')),
   })) : null;
-  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), terms, msg].filter(Boolean));
+  box.append(...[price, couponBox, badge, phoneBox, h('div', { class: 'actions cta' }, main), disclaimer, terms, msg].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
 }

@@ -171,6 +171,15 @@ for (const lang of LANGS) {
     await page.waitForTimeout(400);
     const rp = await layoutProblems(page);
     check(`${tag}: result and checkout layout`, rp.length === 0, rp.join(' | '));
+    const dis = await page.evaluate(() => {
+      // (no named helper functions in here: the test runner's bundler would inject a helper the page does not have)
+      const d = document.querySelector<HTMLElement>('.checkout .co-disclaimer'), b = document.querySelector<HTMLElement>('.checkout .actions .btn');
+      if (!d || !b) return null;
+      const r = d.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(d), box = document.querySelector('.checkout')!.getBoundingClientRect();
+      return { text: d.textContent ?? '', top: r.top, btnBottom: br.bottom, w: r.width, left: r.left, right: r.right, boxLeft: box.left, boxRight: box.right, fs: parseFloat(cs.fontSize), btnFs: parseFloat(getComputedStyle(b).fontSize), vis: cs.visibility !== 'hidden' && cs.display !== 'none' && r.height > 0, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+    });
+    const disDict = (await (await fetch(off.base + `/i18n/${lang.code}.json`)).json()) as Record<string, string>;
+    check(`${tag}: the disclaimer is shown under the main button, small and muted, inside the box`, !!dis && dis.vis && dis.text === disDict['co.disclaimer'] && dis.top >= dis.btnBottom && dis.fs < dis.btnFs && dis.left >= dis.boxLeft - 1 && dis.right <= dis.boxRight + 1 && dis.sw <= dis.cw, JSON.stringify(dis));
     check(`${tag}: the three tiles and the buttons are in ${lang.code}`, (await page.locator('.tile').count()) === 3 && (lang.code === 'en' || (lang.title.test(await page.textContent('.tiles') ?? '') && lang.title.test(await page.textContent('.checkout') ?? ''))));
     check(`${tag}: result fonts`, (await fontProblems(page, lang.script)).length === 0, (await fontProblems(page, lang.script)).join(' | '));
     await page.screenshot({ path: `${SHOTS}/${lang.code}-${size.n}-4-result.png`, fullPage: true });

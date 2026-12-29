@@ -17,6 +17,16 @@ export const LOCALES: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi
 
 // ───────────────────────── UI labels ─────────────────────────
 
+/**
+ * The business's disclaimer, word for word. It is shown in full on /terms, under the checkout button, in the delivery email and (English
+ * reports) on page 7 of the PDF. Telugu, Hindi and Tamil PDFs keep their own earlier text (see `disclaimer` below). Change it only
+ * with the owner's say-so: `npm run check:disclaimer` compares every copy with the exact wording.
+ */
+export const DISCLAIMER_EN =
+  'Disclaimer: Astrological guidance is an interpretation only and does not guarantee specific outcomes or results. Any health-related insights in this report are strictly astrological in nature and should not be taken as medical testing, diagnosis, or treatment advice. This report is not a substitute for professional medical, financial, or legal advice. Always consult qualified professionals before making major health, financial, or legal decisions.';
+/** The same text without the "Disclaimer:" lead-in (the PDF box has "Disclaimer" as its title). */
+const DISCLAIMER_EN_BODY = DISCLAIMER_EN.replace(/^Disclaimer:\s*/, '');
+
 const LABEL_TEXT = {
   reportTitle: t('2027 Panchangam Report', '2027 పంచాంగ ఫలితాల నివేదిక', '2027 पंचांग फल रिपोर्ट', '2027 பஞ்சாங்கப் பலன் அறிக்கை'),
   reportSubtitle: t(
@@ -180,9 +190,9 @@ const LABEL_TEXT = {
 
   closingBlessing: t('Sarve Jana Sukhino Bavanthu', 'సర్వే జనాః సుఖినో భవంతు', 'सर्वे जनाः सुखिनो भवन्तु', 'ஸர்வே ஜனா: ஸுகினோ பவந்து'),
 
-  disclaimerTitle: t('Please note', 'గమనిక', 'ध्यान दें', 'குறிப்பு'),
+  disclaimerTitle: t('Disclaimer', 'గమనిక', 'ध्यान दें', 'குறிப்பு'),
   disclaimer: t(
-    'This report is based on traditional Vedic (nirayana, Lahiri) calculations and the Telugu Panchangam for 2027. It is offered for guidance and reflection only and is not medical, legal or financial advice. Please consult qualified professionals for important decisions.',
+    `This report is based on traditional Vedic (nirayana, Lahiri) calculations and the Telugu Panchangam for 2027. ${DISCLAIMER_EN_BODY}`,
     'ఈ నివేదిక సంప్రదాయ వైదిక (నిరయన, లాహిరి) గణనలు మరియు 2027 తెలుగు పంచాంగం ఆధారంగా రూపొందించబడింది. ఇది కేవలం మార్గదర్శనం, ఆత్మపరిశీలన కోసమే; వైద్య, న్యాయ లేదా ఆర్థిక సలహా కాదు. ముఖ్యమైన నిర్ణయాలకు తగిన నిపుణులను సంప్రదించండి.',
     'यह रिपोर्ट पारंपरिक वैदिक (निरयन, लाहिरी) गणनाओं और 2027 के तेलुगु पंचांग पर आधारित है। यह केवल मार्गदर्शन और चिंतन के लिए है; यह चिकित्सीय, कानूनी या वित्तीय सलाह नहीं है। महत्वपूर्ण निर्णयों के लिए योग्य विशेषज्ञों से परामर्श करें।',
     'இந்த அறிக்கை பாரம்பரிய வேத (நிரயன, லாஹிரி) கணிதங்கள் மற்றும் 2027 தெலுங்கு பஞ்சாங்கத்தை அடிப்படையாகக் கொண்டது. இது வழிகாட்டுதலுக்கும் சிந்தனைக்கும் மட்டுமே; மருத்துவ, சட்ட அல்லது நிதி ஆலோசனை அல்ல. முக்கிய முடிவுகளுக்குத் தகுந்த நிபுணர்களை அணுகவும்.',

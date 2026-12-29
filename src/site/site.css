@@ -207,6 +207,8 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
 /* ── footer (shared by the quiz page and the legal pages) ── */
 .foot { position: relative; z-index: 2; text-align: center; padding: 18px var(--pad) max(18px, env(safe-area-inset-bottom)); font-size: .78rem; line-height: 1.5; color: #8d7f5c; border-top: 1px solid rgba(217, 178, 74, .16); }
 .foot p { margin: 4px 0 0; }
+.foot-note a { color: var(--gold-bright); text-underline-offset: 3px; white-space: nowrap; }
+.foot-note a:hover, .foot-note a:focus-visible { color: var(--yellow); outline: none; }
 .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin-bottom: 8px; }
 .foot-links a { color: var(--gold-bright); text-decoration: none; padding: 8px 14px; min-height: 40px; display: inline-flex; align-items: center; font-size: .82rem; letter-spacing: .02em; }
 .foot-links a + a { border-left: 1px solid rgba(217, 178, 74, .3); }
@@ -285,6 +287,9 @@ details.adv summary { cursor: pointer; font: 500 .9rem var(--ui); color: var(--g
 .btn.small { min-height: 48px; padding: 0 20px; }
 .co-terms { margin: 14px 0 0; font-size: .78rem; color: var(--muted); }
 .co-terms a { color: var(--gold-bright); text-underline-offset: 3px; }
+/* The disclaimer sits right under the Get / Download button: small and muted, never competing with it. */
+.co-disclaimer { margin: 12px 0 0; font-size: .74rem; line-height: 1.55; color: var(--muted); text-align: left; opacity: .92; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .co-disclaimer { line-height: 1.75; }
 .co-free { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--yellow); border-radius: 10px; background: rgba(255, 210, 63, .1); color: var(--yellow); font: 600 .95rem/1.3 var(--ui); }
 .co-msg { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; font-size: .92rem; color: var(--cream); background: rgba(217, 178, 74, .08); border: 1px solid var(--line); }
 .co-msg.bad { border-color: #ff7a59; background: rgba(255, 122, 89, .1); color: #ffd2c4; }
@@ -333,7 +338,7 @@ html:is(:lang(te), :lang(hi), :lang(ta)) .tile p, html:is(:lang(te), :lang(hi), 
 html:is(:lang(te), :lang(hi), :lang(ta)) .load-line { min-height: 3.2em; }
 
 /* ── long text always wraps; nothing is clipped ── */
-.btn, .opt .lbl, .seg-btn, .tile, .fact .v, .fact .k, .q-title, .q-hint, .co-msg, .co-free, .co-terms, .err, .hint, .fine, .reaction, .foot-links a, .lang-btn, .lede { overflow-wrap: anywhere; }
+.btn, .opt .lbl, .seg-btn, .tile, .fact .v, .fact .k, .q-title, .q-hint, .co-msg, .co-free, .co-terms, .co-disclaimer, .err, .hint, .fine, .reaction, .foot-links a, .lang-btn, .lede { overflow-wrap: anywhere; }
 .btn, .seg-btn { max-width: 100%; white-space: normal; text-wrap: balance; }
 .lede, .q-title, .tile h3, h1, h2 { text-wrap: balance; }
 html:is(:lang(te), :lang(hi), :lang(ta)) .fact .k { font-size: 12px; }

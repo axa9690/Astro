@@ -33,3 +33,7 @@
 @media (min-width: 900px) { .cards { grid-template-columns: 1.5fr 1fr 1fr; } .cards > .card:first-child { grid-column: auto; } }
 
 .legal-note { margin: 0 0 1em; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(8, 6, 3, .55); color: var(--gold-bright); font-size: .9rem; }
+
+/* The full disclaimer on the Terms page (the footer's "Full disclaimer" link lands here). */
+.legal .disclaimer { margin: 1em 0 1.1em; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 10px; background: rgba(217, 178, 74, .07); scroll-margin-top: 16px; }
+.legal .disclaimer p { margin: 0; }

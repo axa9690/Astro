@@ -56,7 +56,7 @@ for (const [p, title] of PAGES) {
   check(`${p} has the copyright line and the blessing`,
     /&copy; 2026 TaraAstroKundli\. (<span[^>]*>)?All rights reserved\./.test(r.body) && r.body.includes('Sarve jana Sukhino bavanthu'));
   check(`${p} has the language switcher and every footer string is translatable`,
-    r.body.includes('id="langbar"') && ['foot.terms', 'foot.privacy', 'foot.contact', 'foot.note', 'foot.rights', 'foot.bless'].every((k) => r.body.includes(`data-i18n="${k}"`)));
+    r.body.includes('id="langbar"') && ['foot.terms', 'foot.privacy', 'foot.contact', 'foot.note', 'foot.disclaimerLink', 'foot.rights', 'foot.bless'].every((k) => r.body.includes(`data-i18n="${k}"`)));
   check(`${p} keeps the strict CSP and has a viewport tag`, r.csp.includes("script-src 'self'") && r.csp.includes("frame-ancestors 'none'") && r.body.includes('name="viewport"'));
   if (p !== '/') check(`${p} has its heading and no inline script`, r.body.includes(`<h1>${title}</h1>`) && !/<script(?![^>]*\bsrc=)/.test(r.body) && r.body.includes('src="/legal.js"'));
 }

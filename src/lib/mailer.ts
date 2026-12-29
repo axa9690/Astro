@@ -9,6 +9,7 @@
 import nodemailer from 'nodemailer';
 import { createHash } from 'node:crypto';
 import type { Lang } from '../types/report';
+import { DISCLAIMER_EN, labelsFor } from '../i18n';
 
 /** The exact subject and attachment name the business asked for. */
 export const EMAIL_SUBJECT = 'Your 2027 Panchangam Report is Ready — TaraAstroKundli';
@@ -84,7 +85,8 @@ export function buildReportEmail(input: ReportEmailInput): BuiltEmail {
   const attached = `Your report is attached to this email as a PDF (${language}).`;
   const again = 'If you cannot open the attachment, go back to the website and download it again with the same birth details.';
   const support = input.supportEmail && validEmail(input.supportEmail) ? input.supportEmail : '';
-  const note = 'This report is for guidance and reflection only. It is not medical, legal or financial advice.';
+  // The full disclaimer, in English always; Telugu, Hindi and Tamil reports add the same notice in their own language (the text printed on page 7 of the PDF).
+  const other = input.lang === 'en' ? '' : labelsFor(input.lang).disclaimer;
 
   const text = [
     `Namaste ${name},`,
@@ -102,7 +104,8 @@ export function buildReportEmail(input: ReportEmailInput): BuiltEmail {
     EMAIL_CLOSING,
     BRAND,
     '',
-    note,
+    DISCLAIMER_EN,
+    ...(other ? ['', other] : []),
   ].join('\n');
 
   const gold = '#c9971f';
@@ -126,7 +129,7 @@ ${support ? `<p style="margin:0 0 14px;">Questions? Write to us at <a href="mail
 <p style="margin:22px 0 2px;font:italic 600 18px/1.4 Georgia,'Times New Roman',serif;color:#8a6410;">${esc(EMAIL_CLOSING)}</p>
 <p style="margin:0 0 18px;font-size:14px;color:#6b5e3c;">${esc(BRAND)}</p>
 </td></tr>
-<tr><td style="padding:14px 26px 22px;border-top:1px solid #efe6cb;font:12px/1.5 Arial,Helvetica,sans-serif;color:#8b7f60;">${esc(note)}</td></tr>
+<tr><td style="padding:14px 26px 22px;border-top:1px solid #efe6cb;font:12px/1.55 Arial,Helvetica,sans-serif;color:#8b7f60;"><p style="margin:0;"><strong>Disclaimer:</strong> ${esc(DISCLAIMER_EN.replace(/^Disclaimer:\s*/, ''))}</p>${other ? `<p style="margin:10px 0 0;">${esc(other)}</p>` : ''}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
