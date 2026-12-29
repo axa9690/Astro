@@ -31,13 +31,13 @@ const ON = { PAYMENTS_ENABLED: 'true', CASHFREE_APP_ID: 'app-id-test', CASHFREE_
   check('a bad CASHFREE_ENV throws', throws(() => loadPaymentsConfig({ ...ON, CASHFREE_ENV: 'live' })));
   check('a coupon with odd characters throws', throws(() => loadPaymentsConfig({ ...ON, FREE_COUPON_CODES: 'GOOD,bad code!' })));
   const cfg = loadPaymentsConfig(ON);
-  // launch price 99 against a regular price of 199
+  // launch price 99 (set explicitly here) against the default regular price of 299
   const { REPORT_PRICE_INR: _drop, ...noPrice } = ON;
-  check('price defaults to 99 (launch price) when unset', loadPaymentsConfig(noPrice).priceInr === 99);
-  check('regular price defaults to 199, display only', cfg.priceInr === 99 && cfg.listPriceInr === 199 && loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: '249' }).listPriceInr === 249);
+  check('price defaults to 108 (launch price) when unset', loadPaymentsConfig(noPrice).priceInr === 108);
+  check('regular price defaults to 299, display only', cfg.priceInr === 99 && cfg.listPriceInr === 299 && loadPaymentsConfig(noPrice).listPriceInr === 299 && loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: '249' }).listPriceInr === 249);
   check('REPORT_LIST_PRICE_INR=0 hides the regular price', loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: '0' }).listPriceInr === 0);
   check('a regular price not above the real price throws', throws(() => loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: '99' })) && throws(() => loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: '50' })) && throws(() => loadPaymentsConfig({ ...ON, REPORT_LIST_PRICE_INR: 'abc' })));
-  check('a price at or above the default regular price shows none', loadPaymentsConfig({ ...ON, REPORT_PRICE_INR: '250' }).listPriceInr === 0 && loadPaymentsConfig({ ...ON, REPORT_PRICE_INR: '199' }).listPriceInr === 0);
+  check('a price at or above the default regular price shows none', loadPaymentsConfig({ ...ON, REPORT_PRICE_INR: '350' }).listPriceInr === 0 && loadPaymentsConfig({ ...ON, REPORT_PRICE_INR: '299' }).listPriceInr === 0);
   check('payments off: no prices are published', loadPaymentsConfig({}).listPriceInr === 0);
   check('coupons are trimmed and upper-cased', cfg.coupons.join('|') === 'AGNIHOTRAM|SECOND-CODE');
   check('coupon check: case-insensitive and trimmed', couponValid(cfg, ' Agnihotram ') && couponValid(cfg, 'second-code'));
@@ -138,7 +138,7 @@ const call = async (base: string, method: string, path: string, body?: unknown, 
   const csp = home.headers.get('content-security-policy') ?? '';
   check('on: the page CSP allows the Cashfree script and pages', csp.includes('script-src \'self\' https://sdk.cashfree.com') && csp.includes('form-action \'self\' https://*.cashfree.com'), csp);
   const cfg = await call(base, 'GET', '/api/checkout-config');
-  check('on: checkout-config has price and mode only', cfg.json['paymentsEnabled'] === true && cfg.json['priceInr'] === 99 && cfg.json['listPriceInr'] === 199 && cfg.json['mode'] === 'sandbox' && Object.keys(cfg.json).length === 4);
+  check('on: checkout-config has price and mode only', cfg.json['paymentsEnabled'] === true && cfg.json['priceInr'] === 99 && cfg.json['listPriceInr'] === 299 && cfg.json['mode'] === 'sandbox' && Object.keys(cfg.json).length === 4);
   check('on: no secret, app id or coupon is in the config reply', !/secret|app-id-test|AGNIHOTRAM|SECOND/i.test(cfg.text));
   const classic = await call(base, 'GET', '/classic');
   check('on: /classic redirects to the main site', classic.status === 302 && classic.headers.get('location') === '/');
@@ -245,6 +245,19 @@ const call = async (base: string, method: string, path: string, body?: unknown, 
   for (let i = 0; i < 9; i++) last = (await call(base, 'POST', '/api/validate-coupon', { ...details, coupon: `GUESS${i}` }, ip)).status;
   check('coupon guesses are rate limited', last === 429);
   app.close();
+}
+
+// ── no price is typed into the website: the rupee amounts come only from /api/checkout-config (REPORT_PRICE_INR / REPORT_LIST_PRICE_INR) ──
+{
+  const { readFile } = await import('node:fs/promises');
+  const files = ['site.js', 'i18n/en.json', 'i18n/te.json', 'i18n/hi.json', 'i18n/ta.json', 'pages/terms.html', 'pages/privacy.html', 'pages/contact.html', 'pages/footer.html', 'index.html'];
+  const bad: string[] = [];
+  for (const f of files) {
+    const txt = await readFile(new URL(`../site/${f}`, import.meta.url), 'utf8');
+    // a rupee sign or INR/Rs next to a digit, or the known launch/list prices standing alone as numbers
+    for (const m of txt.matchAll(/(₹|\\u20B9|\bINR\b|\bRs\.?)\s*\d|\b(99|108|199|299)\b/g)) bad.push(`${f}: ${m[0]}`);
+  }
+  check('the website files contain no hardcoded price (rupee amounts come from the server config only)', bad.length === 0, bad.join('; '));
 }
 
 if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }

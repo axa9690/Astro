@@ -24,7 +24,7 @@ const fake: FetchLike = async (url, init) => {
   const o = orders.get(id);
   return o ? { ok: true, status: 200, json: async () => ({ order_id: id, order_status: o.status, order_tags: o.tags }) } : { ok: false, status: 404, json: async () => ({}) };
 };
-const ON = { PAYMENTS_ENABLED: 'true', CASHFREE_APP_ID: 'a', CASHFREE_SECRET_KEY: 'secret-key-test-value', CASHFREE_ENV: 'sandbox', REPORT_PRICE_INR: '99', FREE_COUPON_CODES: 'AGNIHOTRAM', PUBLIC_BASE_URL: 'http://127.0.0.1' };
+const ON = { PAYMENTS_ENABLED: 'true', CASHFREE_APP_ID: 'a', CASHFREE_SECRET_KEY: 'secret-key-test-value', CASHFREE_ENV: 'sandbox', REPORT_PRICE_INR: '108', FREE_COUPON_CODES: 'AGNIHOTRAM', PUBLIC_BASE_URL: 'http://127.0.0.1' };
 async function serve(env: Record<string, string>, port: number): Promise<{ base: string; close: () => void }> {
   const s = createApp({ payments: loadPaymentsConfig({ ...env, PUBLIC_BASE_URL: `http://127.0.0.1:${port}` }), fetchImpl: fake });
   await new Promise<void>((r) => s.listen(port, '127.0.0.1', r));
@@ -106,9 +106,9 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await quizToResult(page, app.base);
   const label = ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').trim();
   const priceText = (await page.locator('.co-price').textContent()) ?? '';
-  check('on: launch price shows 99 with 199 struck through', priceText.includes('199') && priceText.includes('99') && priceText.includes('Launch price') && (await page.locator('.co-price s.co-list').textContent())?.includes('199') === true, priceText);
-  check('on: the charge is the launch price, not the regular price', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('99') && !((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('199'));
-  check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('99'), label);
+  check('on: launch price 108 (REPORT_PRICE_INR) shows with 299 struck through and the offer note under it', priceText.includes('299') && priceText.includes('108') && priceText.includes('Launch Offer — First 200 Reports') && (await page.locator('.co-price s.co-list').textContent())?.includes('299') === true && (await page.locator('.co-price strong').textContent()) === '₹108' && (await page.locator('.co-price s.co-list').evaluate((e) => getComputedStyle(e).textDecorationLine)) === 'line-through', priceText);
+  check('on: the charge is the launch price, not the regular price', ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('108') && !((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('299'));
+  check('on: button says Get Full Report with the price', label.startsWith('Get Full Report') && label.includes('108'), label);
   check('on: coupon box, price and mobile field are shown', (await page.locator('.co-coupon').isVisible()) && (await page.locator('.co-price').isVisible()) && (await page.locator('.co-phone').isVisible()));
   const closed = await page.evaluate(() => {
     const row = document.getElementById('co-coupon-row')!, inp = document.getElementById('co-code')!, tg = document.getElementById('co-coupon-toggle')!;

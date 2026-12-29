@@ -22,8 +22,8 @@ const PAID_CACHE_MS = 10 * 60 * 1000;
 export type CashfreeEnv = keyof typeof BASES;
 
 /** Launch price and the regular price it is shown against (rupees). The charge always comes from REPORT_PRICE_INR / this default. */
-export const DEFAULT_PRICE_INR = 99;
-export const DEFAULT_LIST_PRICE_INR = 199;
+export const DEFAULT_PRICE_INR = 108;
+export const DEFAULT_LIST_PRICE_INR = 299;
 
 /** Unset: show the default regular price only when it is higher than the real price. "0": show none. Anything else must be higher than the price. */
 function listPrice(raw: string | undefined, price: number): number {
