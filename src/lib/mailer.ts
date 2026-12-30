@@ -5,6 +5,7 @@
  * - No database: the address, the name and the PDF are used for one send and then dropped. Nothing here logs them.
  * - `createMailer(null)` is a disabled mailer (every send is skipped), so the site works without the credentials.
  * - Tests pass a fake transport; no network is used there.
+ * - The same Gmail account also receives the visitors' feedback (`sendFeedback`): one email to ourselves, nothing is stored.
  */
 import nodemailer from 'nodemailer';
 import { createHash } from 'node:crypto';
@@ -137,6 +138,55 @@ ${support ? `<p style="margin:0 0 14px;">Questions? Write to us at <a href="mail
   return { subject: EMAIL_SUBJECT, html, text };
 }
 
+// ───────────────────────── feedback (to ourselves) ─────────────────────────
+
+export const FEEDBACK_COMMENT_MAX = 1000;
+export const feedbackSubject = (rating: number): string => `[TaraAstroKundli Feedback] ${rating}/5 stars`;
+
+export interface FeedbackInput {
+  /** Whole number 1 to 5 (the caller validates it; the builder refuses anything else). */
+  rating: number;
+  comment: string;
+  lang: Lang;
+  orderId?: string;
+  /** Only so that we can reply. Must be one plain address, otherwise leave it out. */
+  userEmail?: string;
+}
+
+/** Visitor text for a one-line field: control characters and line breaks become spaces, so a field can never start a new line or header. */
+const oneLine = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+/** Visitor text for a paragraph: keeps line breaks, drops other control characters, limits the length. */
+export function cleanComment(s: string): string {
+  return Array.from(s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')).slice(0, FEEDBACK_COMMENT_MAX).join('').trim();
+}
+
+export function buildFeedbackEmail(input: FeedbackInput): BuiltEmail {
+  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) throw new Error('invalid rating');
+  const rating = `${input.rating}/5 stars`;
+  const language = `${LANG_NAME[input.lang]} (${input.lang})`;
+  const comment = cleanComment(input.comment);
+  const orderId = oneLine(input.orderId ?? '');
+  const email = input.userEmail && validEmail(input.userEmail) ? input.userEmail : '';
+  const rows: Array<[string, string]> = [
+    ['Rating', rating],
+    ['Language', language],
+    ['Order ID', orderId || 'none'],
+    ['User email', email || 'not given'],
+  ];
+  const text = [...rows.map(([k, v]) => `${k}: ${v}`), '', 'Comment:', comment || '(no comment)'].join('\n');
+  const cell = 'padding:6px 12px 6px 0;vertical-align:top;font:14px/1.5 Arial,Helvetica,sans-serif;';
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${esc(feedbackSubject(input.rating))}</title></head>
+<body style="margin:0;padding:16px;background:#f4efe3;font:15px/1.6 Arial,Helvetica,sans-serif;color:#2b2416;">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e6dcc0;border-radius:10px;padding:18px 20px;">
+<div style="font:600 12px/1.4 Georgia,'Times New Roman',serif;letter-spacing:.24em;color:#c9971f;text-transform:uppercase;">Report feedback</div>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0;">${rows.map(([k, v]) => `<tr><td style="${cell}color:#8b7f60;">${esc(k)}</td><td style="${cell}"><strong>${esc(v)}</strong></td></tr>`).join('')}</table>
+<div style="font:600 13px/1.4 Arial,Helvetica,sans-serif;color:#8b7f60;margin-bottom:6px;">Comment</div>
+<div style="white-space:pre-wrap;word-wrap:break-word;background:#fbf6e6;border:1px solid #ecdfae;border-radius:8px;padding:12px 14px;">${comment ? esc(comment) : '<em>(no comment)</em>'}</div>
+</div></body></html>`;
+  return { subject: feedbackSubject(input.rating), html, text };
+}
+
 // ───────────────────────── sending ─────────────────────────
 
 export interface MailMessage {
@@ -162,10 +212,12 @@ export interface Mailer {
   readonly enabled: boolean;
   /** Sends the report. Rejects when the address is not valid or SMTP fails; the caller decides what to do with that. */
   sendReport(args: SendReportArgs): Promise<void>;
+  /** Emails a visitor's feedback to our own Gmail address (the account in GMAIL_USER). Rejects when SMTP fails; does nothing when email is off. */
+  sendFeedback(input: FeedbackInput): Promise<void>;
 }
 
 export function createMailer(cfg: MailerConfig | null, transport?: Transport): Mailer {
-  if (!cfg) return { enabled: false, sendReport: async () => undefined };
+  if (!cfg) return { enabled: false, sendReport: async () => undefined, sendFeedback: async () => undefined };
   const smtp: Transport = transport ?? (nodemailer.createTransport({
     service: 'gmail',
     auth: { user: cfg.user, pass: cfg.pass },
@@ -186,6 +238,18 @@ export function createMailer(cfg: MailerConfig | null, transport?: Transport): M
         html: mail.html,
         text: mail.text,
         attachments: [{ filename: EMAIL_ATTACHMENT_NAME, content: args.pdf, contentType: 'application/pdf' }],
+      });
+    },
+    async sendFeedback(input) {
+      const mail = buildFeedbackEmail(input);
+      await smtp.sendMail({
+        from: `"Tara Astro Kundli" <${cfg.user}>`,
+        to: cfg.user, // always ourselves, never an address from the request
+        ...(input.userEmail && validEmail(input.userEmail) ? { replyTo: input.userEmail } : {}),
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+        attachments: [],
       });
     },
   };

@@ -518,6 +518,89 @@ async function fetchReport(body, access) {
   return URL.createObjectURL(await res.blob());
 }
 
+// ── report loader (replaces the "preparing" text box under the button): gold rings turning against each other, a pulsing star and glow ──
+const petalPath = (a, b, c) => `M60 ${a} C ${60 + c} ${a + b} ${60 + c} ${a + 2 * b} 60 ${a + 3 * b} C ${60 - c} ${a + 2 * b} ${60 - c} ${a + b} 60 ${a}Z`;
+const LOADER_RING = `<svg class="ld-ring" viewBox="0 0 120 120" fill="none" stroke="#d9b24a" stroke-linecap="round" aria-hidden="true">
+  <circle cx="60" cy="60" r="57" stroke-width="1" opacity=".85"/><circle cx="60" cy="60" r="52" stroke-width="2" stroke-dasharray="1 7" opacity=".9"/>
+  ${Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30} 60 60)" d="${petalPath(11, 3, 4)}" stroke-width="1"/>`).join('')}</svg>`;
+const LOADER_INNER = `<svg class="ld-ring2" viewBox="0 0 120 120" fill="none" stroke="#f0cf6b" aria-hidden="true">
+  ${Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 60 60)" d="${petalPath(24, 5, 7)}" stroke-width="1.1" fill="rgba(255,210,63,.12)"/>`).join('')}
+  <circle cx="60" cy="60" r="21" stroke-width=".8" stroke-dasharray="2 4"/></svg>`;
+const LOADER_STAR = `<svg class="ld-star" viewBox="0 0 120 120" aria-hidden="true">
+  <polygon fill="#ffd23f" points="${Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 6 : 15; const a = (Math.PI / 8) * i - Math.PI / 2; return `${(60 + r * Math.cos(a)).toFixed(1)},${(60 + r * Math.sin(a)).toFixed(1)}`; }).join(' ')}"/>
+  <circle cx="60" cy="60" r="3" fill="#090705"/></svg>`;
+/** The loader and its two controls. The text is set with textContent; the shapes are fixed SVG. */
+function reportLoader() {
+  const text = h('p', { class: 'ld-text' });
+  const node = h('div', { class: 'co-loader', role: 'status', 'aria-live': 'polite', hidden: true },
+    h('div', { class: 'ld-art', 'aria-hidden': 'true' }, h('span', { class: 'ld-glow' }), art(LOADER_RING), art(LOADER_INNER), art(LOADER_STAR)), text);
+  return { node, set(on) { node.hidden = !on; text.textContent = on ? t('co.preparing') : ''; } };
+}
+
+// ── feedback card (built hidden, then shown as soon as the report is ready) ──
+const FB_KEY = 'tak.fb'; // sessionStorage: one feedback per browser session
+let feedbackSent = false; // same, in memory, for browsers that block storage
+const fbDone = () => { if (feedbackSent) return true; try { return sessionStorage.getItem(FB_KEY) === '1'; } catch { return false; } };
+const fbMarkDone = () => { feedbackSent = true; try { sessionStorage.setItem(FB_KEY, '1'); } catch { /* storage blocked: the in-memory flag still holds */ } };
+const STAR = '<svg class="fb-star-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 16.99l-5.56 2.93 1.06-6.2L3 9.33l6.22-.9z" stroke-linejoin="round"/></svg>';
+
+/** Returns { node, reveal }. The card is built hidden; reveal() shows it with a short fade and never moves focus or scrolls the page. */
+function feedbackCard(body) {
+  const node = h('section', { class: 'fb-card', id: 'fb-card', hidden: true, 'aria-labelledby': 'fb-title' });
+  const typedEmail = typeof body?.contact?.email === 'string' ? body.contact.email : '';
+  let rating = 0;
+  let hover = 0;
+  let sending = false;
+
+  const thanks = () => node.replaceChildren(h('p', { class: 'fb-thanks', id: 'fb-thanks', role: 'status' }, t('fb.thanks')));
+  if (fbDone()) { thanks(); return { node, reveal: () => reveal(node) }; }
+
+  const msg = h('p', { class: 'co-msg fb-msg', role: 'status', 'aria-live': 'polite', hidden: true });
+  const say = (text, kind = '') => { msg.hidden = !text; msg.textContent = text; msg.className = `co-msg fb-msg ${kind}`; };
+  const stars = [1, 2, 3, 4, 5].map((n) => {
+    const b = h('button', { class: 'fb-star', type: 'button', 'aria-label': t('fb.star', { n }), 'aria-pressed': 'false', 'data-n': String(n) }, art(STAR));
+    b.addEventListener('click', () => { rating = n; paint(); say(''); });
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hover = n; paint(); } });
+    b.addEventListener('focus', () => { hover = 0; });
+    return b;
+  });
+  const group = h('div', { class: 'fb-stars', role: 'group', 'aria-label': t('fb.stars') }, ...stars);
+  group.addEventListener('pointerleave', () => { hover = 0; paint(); });
+  function paint() {
+    const shown = hover || rating;
+    stars.forEach((b, i) => { b.classList.toggle('on', i < shown); b.setAttribute('aria-pressed', String(i < rating)); });
+  }
+  const comment = h('textarea', { class: 'fb-comment', id: 'fb-comment', rows: '3', maxlength: '1000', placeholder: t('fb.commentPh'), 'aria-label': t('fb.commentAria') });
+  const submit = h('button', { class: 'btn', type: 'button', id: 'fb-submit' }, t('fb.submit'));
+
+  submit.addEventListener('click', async () => {
+    if (sending || fbDone()) return;
+    if (!rating) return say(t('fb.pick'), 'bad');
+    sending = true; submit.disabled = true; submit.textContent = t('fb.sending'); say('');
+    let ok = false;
+    try {
+      const text = comment.value.trim();
+      const res = await fetch('/api/feedback', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ rating, language: lang(), ...(text ? { comment: text } : {}), ...(state.paidOrder ? { order_id: state.paidOrder } : {}), ...(typedEmail ? { user_email: typedEmail } : {}) }),
+      });
+      ok = res.ok;
+    } catch { ok = false; }
+    sending = false;
+    if (ok) { fbMarkDone(); thanks(); return undefined; } // the form is replaced, so a second submit is not possible
+    submit.disabled = false; submit.textContent = t('fb.submit');
+    return say(t('fb.error'), 'bad');
+  });
+
+  node.append(h('h3', { class: 'fb-title', id: 'fb-title' }, t('fb.title')), group, comment, h('p', { class: 'fine fb-note' }, t('fb.note')), h('div', { class: 'actions cta' }, submit), msg);
+  return { node, reveal: () => reveal(node) };
+}
+function reveal(node) {
+  if (!node.hidden) return;
+  node.hidden = false;
+  node.classList.add('fb-in');
+}
+
 function checkoutPanel(body) {
   const cfg = state.checkout;
   const paying = cfg.paymentsEnabled;
@@ -529,6 +612,7 @@ function checkoutPanel(body) {
   let busy = false;
 
   const main = h('button', { class: 'btn', type: 'button' });
+  const loader = reportLoader();
   // Launch price: the regular price is struck through (display only; the server decides what is charged).
   const showList = paying && cfg.listPriceInr > cfg.priceInr;
   const price = paying ? h('p', { class: 'co-price' }, `${t('co.reportPrice')} `,
@@ -577,18 +661,23 @@ function checkoutPanel(body) {
     clearPending();
     const dl = h('a', { class: 'btn', href: url, download: fileName }, t('co.pdf'));
     const open = h('a', { class: 'btn ghost', href: url, target: '_blank', rel: 'noopener' }, t('co.tab'));
-    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), emailBox, h('div', { class: 'actions' }, dl, open), disclaimer);
+    const fb = feedbackCard(body);
+    box.replaceChildren(h('h3', { class: 'co-msg ok co-ready', role: 'status' }, t('co.ready')), emailBox, h('div', { class: 'actions' }, dl, open), fb.node, disclaimer);
+    fb.reveal(); // the report is created: the feedback card fades in right below the buttons
     dl.click(); // starts the download; the buttons stay for another try
   };
   const deliver = async (access) => {
-    say(t('co.preparing'));
-    const out = await fetchReport(body, access);
-    if (out === 'PAYMENT') {
-      state.paidOrder = null; coupon = null; state.coupon = null; refresh();
-      return say(access.orderId ? t('co.wrongOrder') : t('co.needPay'), 'bad');
-    }
-    if (!out.startsWith('blob:')) return say(out, 'bad');
-    ready(out);
+    say(''); loader.set(true); // the animated loader stands in for a text box while the report is made
+    try {
+      const out = await fetchReport(body, access);
+      if (out === 'PAYMENT') {
+        state.paidOrder = null; coupon = null; state.coupon = null; refresh();
+        return say(access.orderId ? t('co.wrongOrder') : t('co.needPay'), 'bad');
+      }
+      if (!out.startsWith('blob:')) return say(out, 'bad');
+      ready(out);
+      return undefined;
+    } finally { loader.set(false); }
   };
 
   applyBtn.addEventListener('click', async () => {
@@ -635,7 +724,7 @@ function checkoutPanel(body) {
     terms: h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, t('co.termsLink')),
     privacy: h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, t('co.privacyLink')),
   })) : null;
-  box.append(...[price, couponBox, badge, emailBox, phoneBox, h('div', { class: 'actions cta' }, main), disclaimer, terms, msg].filter(Boolean));
+  box.append(...[price, couponBox, badge, emailBox, phoneBox, h('div', { class: 'actions cta' }, main), loader.node, disclaimer, terms, msg].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
 }

@@ -350,7 +350,7 @@ html:is(:lang(te), :lang(hi), :lang(ta)) .tile p, html:is(:lang(te), :lang(hi), 
 html:is(:lang(te), :lang(hi), :lang(ta)) .load-line { min-height: 3.2em; }
 
 /* ── long text always wraps; nothing is clipped ── */
-.btn, .opt .lbl, .seg-btn, .tile, .fact .v, .fact .k, .q-title, .q-hint, .co-msg, .co-free, .co-terms, .co-disclaimer, .co-email label, .co-link, .err, .hint, .fine, .reaction, .foot-links a, .lang-btn, .lede { overflow-wrap: anywhere; }
+.btn, .opt .lbl, .seg-btn, .tile, .fb-title, .fb-thanks, .fb-note, .fb-msg, .fact .v, .fact .k, .q-title, .q-hint, .co-msg, .co-free, .co-terms, .co-disclaimer, .co-email label, .co-link, .err, .hint, .fine, .reaction, .foot-links a, .lang-btn, .lede { overflow-wrap: anywhere; }
 .btn, .seg-btn { max-width: 100%; white-space: normal; text-wrap: balance; }
 .lede, .q-title, .tile h3, h1, h2 { text-wrap: balance; }
 html:is(:lang(te), :lang(hi), :lang(ta)) .fact .k { font-size: 12px; }
@@ -380,3 +380,42 @@ html:is(:lang(te), :lang(hi), :lang(ta)) .checkout .co-msg.co-ready { letter-spa
 /* Gender buttons: short words must not break in the middle (Tamil "மற்றவை" on a 360px phone). */
 .seg-btn { overflow-wrap: normal; word-break: keep-all; padding: 0 6px; }
 html:is(:lang(te), :lang(hi), :lang(ta)) .seg-btn { font-size: .95rem; line-height: 1.3; }
+
+/* Feedback card on the report-ready screen: hidden until a report button is clicked, then it fades in below the buttons. */
+.fb-card { margin: 18px 0 0; padding: 16px 16px 14px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.fb-card.fb-in { animation: fb-in .28s ease-out both; }
+@keyframes fb-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.fb-title { margin: 0 0 8px; font: 500 clamp(1.2rem, 4.4vw, 1.45rem)/1.3 var(--display); color: var(--cream); }
+.fb-stars { display: flex; justify-content: center; gap: 4px; margin: 4px 0 12px; }
+.fb-star { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 12px; cursor: pointer; transition: transform .15s ease-out; }
+.fb-star-ic { width: 34px; height: 34px; fill: none; stroke: var(--gold); stroke-width: 1.6; transition: fill .15s ease-out, filter .15s ease-out; }
+.fb-star.on .fb-star-ic { fill: var(--yellow); stroke: var(--yellow); filter: drop-shadow(0 0 6px rgba(255, 210, 63, .55)); }
+.fb-star:hover { transform: scale(1.08); }
+.fb-star:active { transform: scale(.94); }
+.fb-star:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.checkout textarea.fb-comment { width: 100%; min-height: 84px; padding: 12px 14px; resize: vertical; border-radius: 10px; font: 400 16px/1.5 var(--ui); color: var(--cream); background: rgba(8, 6, 3, .85); border: 1px solid var(--line); color-scheme: dark; }
+.checkout textarea.fb-comment::placeholder { color: #7d7152; }
+.checkout textarea.fb-comment:focus { outline: none; border-color: var(--yellow); box-shadow: var(--glow); }
+.fb-note { margin: 8px 0 0; text-align: left; }
+.fb-card .actions.cta { margin-top: 12px; }
+.fb-thanks { margin: 6px 0; font: 500 clamp(1.15rem, 4.2vw, 1.4rem)/1.4 var(--display); color: var(--yellow); }
+html:is(:lang(te), :lang(hi), :lang(ta)) .fb-title, html:is(:lang(te), :lang(hi), :lang(ta)) .fb-thanks { line-height: 1.6; letter-spacing: normal; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .fb-note { line-height: 1.7; }
+@media (max-width: 520px) { .fb-star { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .fb-card.fb-in { animation: none; } .fb-star, .fb-star-ic { transition: none; } }
+
+/* Report loader under the main button while the report is made: GPU-only motion (transform and opacity), no images. */
+.co-loader { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 20px 0 4px; text-align: center; }
+.ld-art { position: relative; width: 96px; height: 96px; }
+.ld-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
+.ld-ring { animation: ld-spin 12s linear infinite; }
+.ld-ring2 { animation: ld-spin 9s linear infinite reverse; }
+.ld-star { animation: ld-pulse 2.4s ease-in-out infinite; filter: drop-shadow(0 0 5px rgba(255, 210, 63, .7)); }
+.ld-glow { position: absolute; inset: -8px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 210, 63, .38) 0%, rgba(255, 210, 63, .12) 45%, rgba(255, 210, 63, 0) 70%); animation: ld-glow 2.4s ease-in-out infinite; }
+.ld-text { margin: 0; max-width: 30ch; font: 500 clamp(1rem, 3.8vw, 1.15rem)/1.5 var(--display); font-style: italic; color: var(--cream); animation: ld-fade 2.4s ease-in-out infinite; overflow-wrap: anywhere; }
+html:is(:lang(te), :lang(hi), :lang(ta)) .ld-text { font-style: normal; line-height: 1.7; }
+@keyframes ld-spin { to { transform: rotate(360deg); } }
+@keyframes ld-pulse { 0%, 100% { transform: scale(.86); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes ld-glow { 0%, 100% { transform: scale(.9); opacity: .35; } 50% { transform: scale(1.1); opacity: .8; } }
+@keyframes ld-fade { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ld-ring, .ld-ring2, .ld-star, .ld-glow, .ld-text { animation: none; } .ld-glow { opacity: .55; } }

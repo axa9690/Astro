@@ -11,6 +11,7 @@
  *   POST /api/create-order      → { bypassed, token } or { order_id, payment_session_id }
  *   GET  /api/verify-order      → { paid, status }                       (asks Cashfree; or checks a free token)
  *   POST /api/cashfree-webhook  → logs paid orders (signature checked)
+ *   POST /api/feedback          → { ok: true }                          (rating 1-5 + optional comment, emailed to our own Gmail)
  *
  * No database. Nothing from the request is stored or logged. The email address is used once, to mail the finished PDF
  * (../lib/mailer.ts), and is then dropped; the phone number only goes to Cashfree.
@@ -32,7 +33,7 @@ import {
   PaymentError, cleanPhone, couponValid, createCashfreeOrder, describeWebhook, detailsHash, issueToken, loadPaymentsConfig,
   orderPaidFor, orderStatus, tokenReason, tokenValid, webhookSignatureValid, type FetchLike, type PaymentsConfig,
 } from './payments';
-import { createMailer, createSentGuard, loadMailerConfig, validEmail, type Mailer, type SentGuard } from '../lib/mailer';
+import { cleanComment, createMailer, createSentGuard, loadMailerConfig, validEmail, type FeedbackInput, type Mailer, type SentGuard } from '../lib/mailer';
 import { loadBusiness, loadPages, type Business } from './pages';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -125,6 +126,17 @@ const orderHits = new Map<string, number[]>();
 const couponHits = new Map<string, number[]>();
 const verifyHits = new Map<string, number[]>();
 const hookHits = new Map<string, number[]>();
+const feedbackHits = new Map<string, number[]>();
+/** Every feedback mail uses the same Gmail quota as the reports, so the whole site is capped too (per instance). */
+const FEEDBACK_SITE_MAX_PER_HOUR = 100;
+const feedbackSiteHits: number[] = [];
+function feedbackSiteFull(): boolean {
+  const now = Date.now();
+  while (feedbackSiteHits.length && now - feedbackSiteHits[0]! > 3600_000) feedbackSiteHits.shift();
+  if (feedbackSiteHits.length >= FEEDBACK_SITE_MAX_PER_HOUR) return true;
+  feedbackSiteHits.push(now);
+  return false;
+}
 function overLimit(table: Map<string, number[]>, ip: string, max: number): boolean {
   const now = Date.now();
   const recent = (table.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
@@ -371,6 +383,50 @@ async function handleWebhook(svc: Services, req: IncomingMessage, res: ServerRes
   return sendJson(res, 200, { ok: true });
 }
 
+// ── feedback (the card on the report-ready screen) ──
+const ORDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Rating is required and must be a whole number 1-5. Comment, order_id and user_email are optional: a bad optional value is dropped, it never blocks the feedback. */
+function parseFeedback(raw: unknown): FeedbackInput {
+  if (typeof raw !== 'object' || raw === null) throw new HttpError(400, ['Body must be a JSON object']);
+  const o = raw as Record<string, unknown>;
+  const rating = o['rating'];
+  if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, ['rating: a whole number from 1 to 5']);
+  const language = typeof o['language'] === 'string' && o['language'] ? o['language'] : 'en';
+  if (!(LANGS as readonly string[]).includes(language)) throw new HttpError(400, ['language: en, te, hi or ta']);
+  const orderId = typeof o['order_id'] === 'string' && ORDER_ID_RE.test(o['order_id']) ? o['order_id'] : undefined;
+  const userEmail = validEmail(o['user_email']) ? o['user_email'] : undefined;
+  return {
+    rating,
+    comment: typeof o['comment'] === 'string' ? cleanComment(o['comment']) : '',
+    lang: language as Lang,
+    ...(orderId ? { orderId } : {}),
+    ...(userEmail ? { userEmail } : {}),
+  };
+}
+
+/**
+ * Emails the feedback to our own Gmail address. Nothing is stored. It is a separate request from the PDF, so a failure here
+ * (SMTP down, email switched off, limits) can only show a small message on the feedback card; the report stays available.
+ * Logs the rating only, never the comment, the address or the order ID.
+ */
+async function handleFeedback(svc: Services, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const fb = parseFeedback(await readJson(req));
+  if (!svc.mailer.enabled) return sendJson(res, 503, { ok: false, errors: ['Feedback is not available right now.'] });
+  if (feedbackSiteFull()) return sendJson(res, 429, { ok: false, errors: ['Too much feedback right now, please try again later.'] });
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([svc.mailer.sendFeedback(fb), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 15_000); })]);
+  } catch (e) {
+    console.warn(`feedback: failed (${e instanceof Error ? e.message.slice(0, 80).replace(/[\w.+'-]+@[\w.-]+/g, '<address>') : 'error'})`);
+    return sendJson(res, 502, { ok: false, errors: ['Could not send your feedback. Please try again.'] });
+  } finally {
+    clearTimeout(timer);
+  }
+  console.log(`feedback: sent rating=${fb.rating}`);
+  return sendJson(res, 200, { ok: true });
+}
+
 export interface AppOptions {
   payments?: PaymentsConfig;
   /** For tests: replaces the network call to Cashfree. */
@@ -451,6 +507,10 @@ export function createApp(opts: AppOptions = {}): ReturnType<typeof createServer
         if (req.method === 'GET' && url.pathname === '/api/verify-order') {
           if (overLimit(verifyHits, clientIp(req), 30)) throw new HttpError(429, ['Too many requests, try again in a minute']);
           return await handleVerifyOrder(svc, res, url);
+        }
+        if (req.method === 'POST' && url.pathname === '/api/feedback') {
+          if (overLimit(feedbackHits, clientIp(req), 5)) throw new HttpError(429, ['Too many requests, try again in a minute']);
+          return await handleFeedback(svc, req, res);
         }
         if (req.method === 'POST' && url.pathname === '/api/cashfree-webhook') {
           if (overLimit(hookHits, clientIp(req), 120)) throw new HttpError(429, ['Too many requests']);
