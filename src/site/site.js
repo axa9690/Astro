@@ -606,8 +606,26 @@ function checkoutPanel(body) {
   const paying = cfg.paymentsEnabled;
   const fileName = `Tara-Astro-Kundli-2027-${lang()}.pdf`;
   const box = h('div', { class: 'checkout' });
-  const msg = h('p', { class: 'co-msg', role: 'status', 'aria-live': 'polite', hidden: true });
-  const say = (text, kind = '') => { msg.hidden = !text; msg.textContent = text; msg.className = `co-msg ${kind}`; };
+  // Two message slots, each right next to what caused the message: one under the coupon field (code problems) and one directly
+  // under the main button (everything else). An error fades in and is scrolled into view only if it is off screen.
+  const slot = () => {
+    const node = h('p', { class: 'co-msg', role: 'status', 'aria-live': 'polite', hidden: true });
+    const set = (text, kind = '') => {
+      node.hidden = true; // hide, reflow, show: the fade-in restarts for a repeated error
+      node.textContent = text; node.className = `co-msg ${kind}`; node.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+      if (!text) return undefined;
+      void node.offsetWidth;
+      node.hidden = false;
+      if (kind === 'bad') node.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+      return undefined;
+    };
+    return { node, set };
+  };
+  const main$ = slot();
+  const code$ = slot();
+  const msg = main$.node;
+  const say = main$.set;
+  const codeSay = code$.set;
   let coupon = state.coupon; // { token } once a valid code was applied
   let busy = false;
 
@@ -682,22 +700,22 @@ function checkoutPanel(body) {
 
   applyBtn.addEventListener('click', async () => {
     const code = couponInput.value.trim();
-    if (!code || busy) return say(code ? '' : t('co.typeCode'), 'bad');
-    busy = true; applyBtn.disabled = true; say('');
+    if (!code || busy) return codeSay(code ? '' : t('co.typeCode'), 'bad');
+    busy = true; applyBtn.disabled = true; codeSay(''); say('');
     try {
       const res = await fetch('/api/validate-coupon', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, coupon: code }) });
-      if (!res.ok) return say((await apiErrors(res)).join(' '), 'bad');
+      if (!res.ok) return codeSay((await apiErrors(res)).join(' '), 'bad');
       const j = await res.json();
-      if (!j.valid) return say(t('co.badCode'), 'bad');
-      coupon = { token: j.token }; state.coupon = coupon; refresh(); say('');
-    } catch { say(t('co.codeFail'), 'bad'); }
+      if (!j.valid) return codeSay(t('co.badCode'), 'bad');
+      coupon = { token: j.token }; state.coupon = coupon; refresh(); codeSay('');
+    } catch { codeSay(t('co.codeFail'), 'bad'); }
     finally { busy = false; applyBtn.disabled = false; }
   });
   couponInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyBtn.click(); } });
 
   main.addEventListener('click', async () => {
     if (busy) return;
-    busy = true; main.disabled = true; say('');
+    busy = true; main.disabled = true; say(''); codeSay('');
     try {
       if (coupon) return await deliver({ accessToken: coupon.token });
       if (state.paidOrder) return await deliver({ orderId: state.paidOrder });
@@ -724,7 +742,7 @@ function checkoutPanel(body) {
     terms: h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, t('co.termsLink')),
     privacy: h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, t('co.privacyLink')),
   })) : null;
-  box.append(...[price, couponBox, badge, emailBox, phoneBox, h('div', { class: 'actions cta' }, main), loader.node, disclaimer, terms, msg].filter(Boolean));
+  box.append(...[price, couponBox, code$.node, badge, emailBox, phoneBox, h('div', { class: 'actions cta' }, main), msg, loader.node, disclaimer, terms].filter(Boolean));
   if (state.paidOrder) queueMicrotask(() => main.click()); // back from a successful payment: start the download
   return box;
 }

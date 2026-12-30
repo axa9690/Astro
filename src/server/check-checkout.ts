@@ -129,7 +129,16 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page.fill('#co-code', 'nope'); await page.click('.co-row .btn');
   await page.waitForSelector('.co-msg.bad');
   check('coupon: a wrong code keeps the tiles blurred', (await tileState(page)).locked);
-  check('coupon: a wrong code shows an error and keeps the paid button', ((await page.locator('.co-msg').textContent()) ?? '').includes('not valid') && ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('Get Full Report'));
+  await page.waitForTimeout(700); // the error scrolls into view smoothly when it is off screen
+  const codeErr = await page.evaluate(() => {
+    // (no named helper functions in here: the test runner's bundler would inject a helper the page does not have)
+    const err = document.querySelector('.co-msg.bad')!.getBoundingClientRect();
+    const row = document.getElementById('co-coupon-row')!.getBoundingClientRect();
+    const email = document.getElementById('co-email')!.getBoundingClientRect();
+    return { belowField: err.top >= row.bottom - 1, aboveEmail: err.bottom <= email.top + 1, onScreen: err.top >= 0 && err.bottom <= innerHeight };
+  });
+  check('coupon: the error sits right under the coupon field (above the email box) and is on screen', codeErr.belowField && codeErr.aboveEmail && codeErr.onScreen, JSON.stringify(codeErr));
+  check('coupon: a wrong code shows an error and keeps the paid button', ((await page.locator('.co-msg:not([hidden])').textContent()) ?? '').includes('not valid') && ((await page.locator('.checkout > .actions .btn').textContent()) ?? '').includes('Get Full Report'));
   // right coupon (lower case and spaces)
   await page.fill('#co-code', '  agnihotram '); await page.click('.co-row .btn');
   await page.waitForSelector('.co-free:not([hidden])');
@@ -151,7 +160,15 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await quizToResult(page2, app.base);
   await page2.click('.checkout > .actions .btn');
   await page2.waitForSelector('.co-msg.bad');
-  check('pay: without a mobile number it asks for one and makes no order', ((await page2.locator('.co-msg').textContent()) ?? '').includes('mobile number') && orders.size === 0);
+  await page2.waitForTimeout(700);
+  const payErr = await page2.evaluate(() => {
+    const err = document.querySelector('.co-msg.bad')!.getBoundingClientRect();
+    const btn = document.querySelector('.checkout > .actions')!.getBoundingClientRect();
+    const note = document.querySelector('.co-disclaimer')!.getBoundingClientRect();
+    return { belowButton: err.top >= btn.bottom - 1 && err.top - btn.bottom < 40, aboveDisclaimer: err.bottom <= note.top + 1, onScreen: err.top >= 0 && err.bottom <= innerHeight };
+  });
+  check('pay: the error sits directly under the button (above the disclaimer) and is on screen', payErr.belowButton && payErr.aboveDisclaimer && payErr.onScreen, JSON.stringify(payErr));
+  check('pay: without a mobile number it asks for one and makes no order', ((await page2.locator('.co-msg:not([hidden])').textContent()) ?? '').includes('mobile number') && orders.size === 0);
   check('pay: a fresh result starts blurred again', (await tileState(page2)).locked);
   await page2.fill('#co-phone', '98765 43210');
   // the stubbed SDK "redirects" to the return page; the order is still ACTIVE at first
