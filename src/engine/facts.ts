@@ -76,6 +76,33 @@ export function singleMonth(text: string, lang: Lang, monthCount: number): strin
   return monthCount === 1 ? SINGLE_MONTH[lang].reduce((s, [re, to]) => s.replace(re, to), text) : text;
 }
 
+/**
+ * When every month of the year is a good window the list is the phrase ALL_YEAR ("any month of the year"), which already means
+ * "months", so the plural month word and the case endings that follow a list ("... months", "{list}ను") are rewritten:
+ * Telugu "ఏ నెలనైనా", Tamil "ஆண்டின் எந்த மாதத்தையும்", Hindi "वर्ष के किसी भी महीने में". English reads fine as it is.
+ */
+const ALL_YEAR_FIX: Record<Lang, readonly (readonly [RegExp, string])[]> = {
+  en: [],
+  te: [
+    [/సంవత్సరంలోని ఏ నెలైనా నెలల్లో/g, 'సంవత్సరంలోని ఏ నెలలోనైనా'],
+    [/సంవత్సరంలోని ఏ నెలైనా నెలలను/g, 'సంవత్సరంలోని ఏ నెలనైనా'],
+    [/సంవత్సరంలోని ఏ నెలైనాను/g, 'సంవత్సరంలోని ఏ నెలనైనా'],
+  ],
+  hi: [
+    [/(?:उन )?वर्ष का कोई भी महीना महीनों में/g, 'वर्ष के किसी भी महीने में'],
+    [/वर्ष का कोई भी महीना में/g, 'वर्ष के किसी भी महीने में'],
+    [/वर्ष का कोई भी महीना को/g, 'वर्ष के किसी भी महीने को'],
+  ],
+  ta: [
+    [/ஆண்டின் எந்த மாதமும் மாதங்களில்/g, 'ஆண்டின் எந்த மாதத்திலும்'],
+    [/ஆண்டின் எந்த மாதமும் மாதங்களைப்/g, 'ஆண்டின் எந்த மாதத்தையும்'],
+    [/ஆண்டின் எந்த மாதமும்-ஐ/g, 'ஆண்டின் எந்த மாதத்தையும்'],
+  ],
+};
+export function allYearFix(text: string, lang: Lang): string {
+  return ALL_YEAR_FIX[lang].reduce((s, [re, to]) => s.replace(re, to), text);
+}
+
 /** "Jan–Mar, Jun, Dec" from month numbers 1–12. */
 export function monthRanges(months: readonly number[], lang: Lang): string {
   const out: string[] = [];

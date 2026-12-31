@@ -20,7 +20,7 @@ import * as C from './content-facts';
 import * as R from './content-results';
 import * as P from './content-personal';
 import * as PL from './content-plain';
-import { monthRanges as monthRangesText, singleMonth, type FactsInput } from './facts';
+import { allYearFix, monthRanges as monthRangesText, singleMonth, type FactsInput } from './facts';
 
 /** Houses (from the lagna) and natural significators each area is read through. */
 const SPEC: Record<OutlookCategory, { houses: readonly number[]; karakas: readonly PlanetKey[] }> = {
@@ -206,9 +206,9 @@ export function areaInsight(cat: OutlookCategory, inp: FactsInput, ctx: InsightC
   // A named question is quoted back; "everything on your mind" gets the same advice as a plain sentence (no quoted label).
   const general = ctx.quiz?.decision === 'all';
   const focusStep: LocalizedText | null = label
-    ? all((l) => row(general ? A.GUIDE_GENERAL : A.GUIDE_FOCUS, l, { label: row(label, l), act: actText(l), pause: low.length ? ranges(low, l) : row(C.PAUSE_FALLBACK, l) }))
+    ? all((l) => allYearFix(row(general ? A.GUIDE_GENERAL : A.GUIDE_FOCUS, l, { label: row(label, l), act: actText(l), pause: low.length ? ranges(low, l) : row(C.PAUSE_FALLBACK, l) }), l))
     : null;
-  const bestAction = all((l) => singleMonth(row(PL.BEST_ACTION[cat], l, { months: actText(l) }), l, act.length));
+  const bestAction = all((l) => allYearFix(singleMonth(row(PL.BEST_ACTION[cat], l, { months: actText(l) }), l, act.length), l));
   const quietAction: LocalizedText | null = low.length ? all((l) => singleMonth(row(PL.QUIET_ACTION[cat], l, { pause: ranges(low, l) }), l, low.length)) : null;
   const control = all((l) => row(C.CONTROL[cat], l));
   const guidanceAll: LocalizedText[] = [focusStep, foundation, bestAction, quietAction, phase, control].filter((x): x is LocalizedText => x !== null);

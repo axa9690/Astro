@@ -14,7 +14,10 @@ import { DISCLAIMER_BODY, DISCLAIMER_EN, labelsFor } from '../i18n';
 import { reportFileName } from '../lib/filename';
 import { monthName } from '../i18n';
 import { phrasePool, type NoteArea, type NoteKind } from './content-plain-months';
-import { singleMonth } from './facts';
+import { allYearFix, singleMonth } from './facts';
+import { BEST_ACTION } from './content-plain';
+import { GUIDE_FOCUS, GUIDE_GENERAL } from './content-area';
+import { ALL_YEAR } from './content-personal';
 import { YEAR_SHAPE, YEAR_SHAPE_VARIANT } from './content-plain';
 import type { Row } from './content';
 import { LANGS, NOTE_BREAK, type Lang, type ReportData } from '../types/report';
@@ -139,6 +142,52 @@ const strip = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/&
     }
   }
   check(`ta: one month is singular, several are plural (${singles} single, ${plurals} multi-month lists seen)`, wrong === 0 && singles > 0, `wrong=${wrong}`);
+}
+
+// ── 4b. all twelve months strong, and single months in Telugu / Hindi ──
+{
+  const fill = (s: string, v: Record<string, string>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? `{${k}}`);
+  const bad: string[] = [];
+  for (const [i, l] of LANGS.entries()) {
+    const y = ALL_YEAR[i]!;
+    const lines = [
+      ...(['career', 'finances', 'health', 'relationships', 'love'] as const).map((c) => fill(BEST_ACTION[c][i]!, { months: y })),
+      fill(GUIDE_FOCUS[i]!, { label: 'X', act: y, pause: 'P' }),
+      fill(GUIDE_GENERAL[i]!, { act: y, pause: 'P' }),
+    ].map((s) => allYearFix(s, l));
+    for (const s of lines) {
+      // the word for "month" must not be said twice, and no ending may be glued onto the phrase
+      if (l === 'te' && /నెలైనా|నెలలను|నెలల్లో/.test(s)) bad.push(s.slice(0, 60));
+      if (l === 'ta' && /மாதமும் மாதங்|மாதமும்-ஐ/.test(s)) bad.push(s.slice(0, 60));
+      if (l === 'hi' && /महीना (में|को)|महीना महीनों/.test(s)) bad.push(s.slice(0, 60));
+    }
+  }
+  check('te/ta/hi: "every month of the year" never doubles the word for month', bad.length === 0, bad.join(' | '));
+  const te = allYearFix(fill(BEST_ACTION.finances[1]!, { months: ALL_YEAR[1]! }), 'te');
+  const ta = allYearFix(fill(BEST_ACTION.finances[3]!, { months: ALL_YEAR[3]! }), 'ta');
+  check('te: సంవత్సరంలోని ఏ నెలనైనా', te.includes('సంవత్సరంలోని ఏ నెలనైనా'), te.slice(0, 50));
+  check('ta: ஆண்டின் எந்த மாதத்தையும்', ta.includes('ஆண்டின் எந்த மாதத்தையும்'), ta.slice(0, 50));
+  check('te: one month reads నెలలో, not నెలల్లో', singleMonth('అక్టో నెలల్లో పని', 'te', 1) === 'అక్టో నెలలో పని' && singleMonth('జూన్–ఆగ నెలల్లో పని', 'te', 3).includes('నెలల్లో'));
+  check('ta: one month reads மாதத்தில், not மாதங்களில்', singleMonth('அக் மாதங்களில் பணி', 'ta', 1) === 'அக் மாதத்தில் பணி');
+  // rendered pages 4-5, all charts: a single Telugu month never takes the plural ending
+  const names = Array.from({ length: 12 }, (_, i) => monthName(i + 1, 'te'));
+  let wrong = 0; let seen = 0;
+  for (const data of people) {
+    for (const cat of ['career', 'finances', 'health', 'relationships'] as const) {
+      const text = (data.predictions[cat].insight?.guidance ?? []).map((g) => g.te).join(' ');
+      for (const m of text.matchAll(/(\S+) (నెలల్లో|నెలలో|నెలలను|నెలను)/g)) {
+        const word = m[1] ?? '';
+        if (!names.some((n) => word.endsWith(n))) continue;
+        const before = text.slice(0, m.index ?? 0);
+        const list = word.includes('–') || before.trimEnd().endsWith(',');
+        seen++;
+        const plural = m[2] === 'నెలల్లో' || m[2] === 'నెలలను';
+        if (!list && plural) wrong++;
+        if (list && !plural) wrong++;
+      }
+    }
+  }
+  check(`te: pages 4-5 single months are singular, lists plural (${seen} seen)`, wrong === 0, `wrong=${wrong}`);
 }
 
 // ── 5. deep dive and Hindi label ──
