@@ -155,7 +155,9 @@ export function muhurthamFor(inp: MuhurthamInput): MuhurthamPick[] {
   const picks: MuhurthamPick[] = [];
   const used = new Set<string>();
   // The narrowest star list picks first, so it is not left with the days the others took.
-  const purposes: MuhurthamPurpose[] = ['travel', 'decide', 'invest', 'work'];
+  // Within the same chart, the purpose with the fewest usable days goes first so it is never left with dates the others took.
+  const supply = (p: MuhurthamPurpose): number => days.filter((d) => STARS[p].includes(d.star)).length;
+  const purposes = (['travel', 'decide', 'invest', 'work'] as MuhurthamPurpose[]).sort((a, b) => supply(a) - supply(b));
 
   for (const purpose of purposes) {
     const monthScore = (m0: number): number => {
@@ -174,22 +176,24 @@ export function muhurthamFor(inp: MuhurthamInput): MuhurthamPick[] {
           (GOOD_YOGA.has(d.yogaIdx) ? 1 : 0) +
           (d.tara === 2 || d.tara === 4 || d.tara === 6 || d.tara === 8 || d.tara === 9 ? 1 : 0) +
           (monthScore(m0) >= 4 ? 2 : monthScore(m0) >= 3 ? 1 : 0) -
-          // A date another purpose already took is used only when nothing comparable is left.
-          (used.has(d.iso) ? 6 : 0);
+          0;
         return { d, special, score };
       })
       .sort((a, b) => b.score - a.score || a.d.iso.localeCompare(b.d.iso));
 
-    // Three dates: first each in a different month and three weeks apart, then (if there are too few) ten days apart.
+    // Three dates, none already taken by another purpose: first each in a different month and three weeks apart,
+    // then (if there are too few) ten days, then two days apart. A date shared with another purpose is used only as a last resort.
     const chosen: typeof scored = [];
-    for (const [sameMonthOk, gapDays] of [[false, 21], [true, 10]] as const) {
-      for (const c of scored) {
-        if (chosen.length === 3) break;
-        const month = c.d.iso.slice(0, 7);
-        const t = Date.parse(c.d.iso);
-        if (chosen.includes(c)) continue;
-        if (chosen.some((x) => (!sameMonthOk && x.d.iso.slice(0, 7) === month) || Math.abs(Date.parse(x.d.iso) - t) < gapDays * DAY)) continue;
-        chosen.push(c);
+    for (const pool of [scored.filter((c) => !used.has(c.d.iso)), scored]) {
+      for (const [sameMonthOk, gapDays] of [[false, 21], [true, 10], [true, 2]] as const) {
+        for (const c of pool) {
+          if (chosen.length === 3) break;
+          const month = c.d.iso.slice(0, 7);
+          const t = Date.parse(c.d.iso);
+          if (chosen.includes(c)) continue;
+          if (chosen.some((x) => (!sameMonthOk && x.d.iso.slice(0, 7) === month) || Math.abs(Date.parse(x.d.iso) - t) < gapDays * DAY)) continue;
+          chosen.push(c);
+        }
       }
     }
     chosen.sort((a, b) => a.d.iso.localeCompare(b.d.iso));

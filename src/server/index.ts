@@ -27,6 +27,7 @@ import { buildReport, validatePersonInput, type PersonInput, type QuizAnswers } 
 import { detectChartStyle } from '../engine/chart-style';
 import { summarize } from '../engine/summary';
 import { searchPlaces, warmPlaces } from '../engine/places';
+import { reportFileName } from '../lib/filename';
 import { personalizeReport } from '../engine/personalize';
 import { LANGS, validateReport, type Lang } from '../types/report';
 import {
@@ -315,7 +316,7 @@ async function handleReport(svc: Services, req: IncomingMessage, res: ServerResp
   mailReport(svc, { person, lang, email, access, pdf: Buffer.from(result.pdf) });
   send(res, 200, result.pdf, {
     'content-type': 'application/pdf',
-    'content-disposition': `inline; filename="Tara-Astro-Kundli-2027-${lang}.pdf"`,
+    'content-disposition': `inline; filename="${reportFileName(person.name, lang)}"`,
   });
 }
 

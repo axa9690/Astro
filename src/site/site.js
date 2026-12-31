@@ -601,10 +601,22 @@ function reveal(node) {
   node.classList.add('fb-in');
 }
 
+/**
+ * Name of the downloaded PDF: <FirstName>_My2027_TaraAstroKundli_<LANG>.pdf. First word of the name, ASCII letters and digits only
+ * (accents folded), Title Case; left out when nothing remains. Same rules as `reportFileName` in src/lib/filename.ts
+ * (`npm run check:filename` compares the two).
+ */
+function reportFileName(name, language) {
+  const first = String(name == null ? '' : name).trim().split(/\s+/)[0] || '';
+  const clean = first.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '');
+  const title = clean ? clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase() : '';
+  return (title ? title + '_' : '') + 'My2027_TaraAstroKundli_' + String(language).toUpperCase() + '.pdf';
+}
+
 function checkoutPanel(body) {
   const cfg = state.checkout;
   const paying = cfg.paymentsEnabled;
-  const fileName = `Tara-Astro-Kundli-2027-${lang()}.pdf`;
+  const fileName = reportFileName(body?.name, lang());
   const box = h('div', { class: 'checkout' });
   // Two message slots, each right next to what caused the message: one under the coupon field (code problems) and one directly
   // under the main button (everything else). An error fades in and is scrolled into view only if it is off screen.

@@ -144,91 +144,6 @@ export const DASHA_TONE: Record<'benefic' | 'malefic', Row> = {
 
 // ── planetary causes behind a rating ────────────────────────────────
 
-import type { ReasonKey } from './predict';
-
-/** Placeholders: {planet} {sign} {mh} (house from Moon, short) {h} / {hl} (house from lagna, plain / with "in") {area} */
-export const REASON_UP: Partial<Record<ReasonKey, Row>> = {
-  jupMoon: [
-    'Jupiter in {sign} ({mh}) supports {area}',
-    'గురుడు {sign}లో ({mh}) {area} విషయంలో అనుకూలం',
-    'गुरु {sign} में ({mh}) {area} के अनुकूल है',
-    'குரு {sign}-இல் ({mh}) {area} விஷயத்தில் சாதகம்',
-  ],
-  satMoon: [
-    'Saturn in {sign} ({mh}) rewards discipline in {area}',
-    'శని {sign}లో ({mh}) {area} విషయంలో క్రమశిక్షణకు ఫలితమిస్తాడు',
-    'शनि {sign} में ({mh}) {area} में अनुशासन का फल देता है',
-    'சனி {sign}-இல் ({mh}) {area} விஷயத்தில் ஒழுக்கத்துக்குப் பலன் தருகிறார்',
-  ],
-  jupHouse: [
-    "Jupiter's aspect on your {h} lifts {area}",
-    'మీ {h}పై గురు దృష్టి {area} విషయాలను పైకి లేపుతుంది',
-    'आपके {h} पर गुरु की दृष्टि {area} को ऊपर उठाती है',
-    'உங்கள் {h} மீது குருவின் பார்வை {area} தொடர்பான விஷயங்களை உயர்த்துகிறது',
-  ],
-  antar: [
-    '{planet} Antardasha is supportive',
-    '{planet} అంతర్దశ అనుకూలం',
-    '{planet} अंतर्दशा अनुकूल है',
-    '{planet} அந்தர தசை சாதகமாக உள்ளது',
-  ],
-  antarRules: [
-    '{planet} Antardasha activates the houses of {area}',
-    '{planet} అంతర్దశ {area} భావాలను చైతన్యపరుస్తుంది',
-    '{planet} अंतर्दशा {area} के भावों को सक्रिय करती है',
-    '{planet} அந்தர தசை {area} பாவங்களைத் தூண்டுகிறது',
-  ],
-  mahaRules: [
-    '{planet} Mahadasha backs the houses of {area}',
-    '{planet} మహాదశ {area} భావాలకు తోడ్పడుతుంది',
-    '{planet} महादशा {area} के भावों को सहारा देती है',
-    '{planet} மகாதசை {area} பாவங்களுக்குத் துணை நிற்கிறது',
-  ],
-};
-export const REASON_DOWN: Partial<Record<ReasonKey, Row>> = {
-  jupMoon: [
-    'Jupiter in {sign} ({mh}) asks for caution in {area}',
-    'గురుడు {sign}లో ({mh}) {area} విషయంలో జాగ్రత్త కోరుతున్నాడు',
-    'गुरु {sign} में ({mh}) {area} में सावधानी माँगता है',
-    'குரு {sign}-இல் ({mh}) {area} விஷயத்தில் கவனம் கேட்கிறார்',
-  ],
-  satMoon: [
-    'Saturn in {sign} ({mh}) puts pressure on {area}',
-    'శని {sign}లో ({mh}) {area} విషయంలో ఒత్తిడి పెడుతున్నాడు',
-    'शनि {sign} में ({mh}) {area} पर दबाव डालता है',
-    'சனி {sign}-இல் ({mh}) {area} மீது அழுத்தம் தருகிறார்',
-  ],
-  satHouse: [
-    "Saturn's aspect on your {h} slows {area}",
-    'మీ {h}పై శని దృష్టి {area} విషయాలను నెమ్మదింపజేస్తుంది',
-    'आपके {h} पर शनि की दृष्टि {area} को धीमा करती है',
-    'உங்கள் {h} மீது சனியின் பார்வை {area} தொடர்பான விஷயங்களை மெதுவாக்குகிறது',
-  ],
-  rahu: [
-    'Rahu in your {hl} unsettles {area}',
-    'మీ {hl} రాహువు {area} విషయాలను అస్థిరం చేస్తాడు',
-    'आपके {hl} राहु {area} को अस्थिर करता है',
-    'உங்கள் {hl} ராகு {area} தொடர்பான விஷயங்களை நிலையற்றதாக்குகிறார்',
-  ],
-  ketu: [
-    'Ketu in your {hl} brings detachment around {area}',
-    'మీ {hl} కేతువు {area} పట్ల వైరాగ్యం తెస్తాడు',
-    'आपके {hl} केतु {area} के प्रति वैराग्य लाता है',
-    'உங்கள் {hl} கேது {area} மீது பற்றின்மையைத் தருகிறார்',
-  ],
-  mars: [
-    "Mars's aspect on your {h} raises tension around {area}",
-    'మీ {h}పై కుజ దృష్టి {area} విషయంలో ఉద్రిక్తత పెంచుతుంది',
-    'आपके {h} पर मंगल की दृष्टि {area} में तनाव बढ़ाती है',
-    'உங்கள் {h} மீது செவ்வாயின் பார்வை {area} விஷயத்தில் பதற்றத்தை அதிகரிக்கிறது',
-  ],
-  antar: [
-    '{planet} Antardasha is demanding',
-    '{planet} అంతర్దశ సవాలుగా ఉంది',
-    '{planet} अंतर्दशा कठिन है',
-    '{planet} அந்தர தசை சவாலாக உள்ளது',
-  ],
-};
 
 // ── relief ─────────────────────────────────────────────────────────
 
@@ -246,12 +161,6 @@ export const RELIEF_NO_CAUSE: Row = [
   '{when} से राहत मिलती है।',
   '{when} முதல் நிவாரணம் கிடைக்கும்.',
 ];
-export const RELIEF_LATER: Row = [
-  'The pressure lasts to the end of 2027, so patient routines protect your progress; the planets keep moving, and a 2028 chart will show when it lightens.',
-  'ఒత్తిడి 2027 చివరి వరకు ఉంటుంది; ఓర్పుతో కూడిన అలవాట్లు మీ పురోగతిని కాపాడతాయి. గ్రహాలు కదులుతూనే ఉంటాయి, ఇది ఎప్పుడు తగ్గుతుందో 2028 జాతకం చెబుతుంది.',
-  'दबाव 2027 के अंत तक रहता है, इसलिए धैर्य भरी दिनचर्या आपकी प्रगति को सुरक्षित रखती है; ग्रह चलते रहते हैं, और 2028 की कुंडली बताएगी कि यह कब हल्का होगा।',
-  'அழுத்தம் 2027 இறுதி வரை இருக்கும்; பொறுமையான பழக்கங்கள் உங்கள் முன்னேற்றத்தைக் காக்கும். கிரகங்கள் நகர்ந்துகொண்டே இருக்கும், எப்போது குறையும் என்பதை 2028 ஜாதகம் காட்டும்.',
-];
 /** Used where a sentence needs an area but none applies, e.g. the whole-year timeline. */
 export const GENERAL_AREA: Row = ['your plans and daily life', 'మీ ప్రణాళికలు, దైనందిన జీవితం', 'आपकी योजनाओं और दैनिक जीवन', 'உங்கள் திட்டங்கள், அன்றாட வாழ்க்கை'];
 export const RELIEF_NONE: Row = [
@@ -267,21 +176,6 @@ export const HURDLE: Row = [
   'सबसे कठिन दौर {range} है।',
   'மிகக் கடினமான காலம் {range}.',
 ];
-/** Planet moving into a sign: {planet} {sign} {mh} {date} */
-export const INGRESS_CAUSE: Row = [
-  '{planet} moves into {sign} on {date} ({mh})',
-  '{date}న {planet} {sign}లోకి ప్రవేశిస్తాడు ({mh})',
-  '{date} को {planet} {sign} में प्रवेश करता है ({mh})',
-  '{date} அன்று {planet} {sign}-க்குள் நுழைகிறார் ({mh})',
-];
-/** {planet} {date} */
-export const ANTAR_CAUSE: Row = [
-  'the {planet} Antardasha begins on {date}',
-  '{date}న {planet} అంతర్దశ ప్రారంభమవుతుంది',
-  '{date} को {planet} अंतर्दशा शुरू होती है',
-  '{date} அன்று {planet} அந்தர தசை தொடங்குகிறது',
-];
-
 // ── what you can control, per area ──────────────────────────────────
 
 export const CONTROL: Record<OutlookCategory, Row> = {
@@ -298,22 +192,22 @@ export const CONTROL: Record<OutlookCategory, Row> = {
     'மாதாந்திர பட்ஜெட் வகுத்து, மூன்று மாதச் செலவுக்கான இருப்பு சேர்த்து, கடன், உத்தரவாதம், பெரிய வாங்குதலுக்கு முன் ஆலோசனை பெறுங்கள்.',
   ],
   health: [
-    'Keep fixed hours for sleep and meals, walk daily, and book the checkup you have been postponing.',
-    'నిద్ర, భోజనానికి స్థిర సమయాలు పాటించండి, రోజూ నడవండి, వాయిదా వేస్తున్న ఆరోగ్య పరీక్షను చేయించుకోండి.',
-    'नींद और भोजन के समय तय रखें, रोज़ टहलें और जो जाँच टाल रहे हैं उसे करवाएँ।',
-    'தூக்கத்துக்கும் உணவுக்கும் நிலையான நேரம் வைத்து, தினமும் நடந்து, தள்ளிப்போட்ட பரிசோதனையைச் செய்து கொள்ளுங்கள்.',
+    'Note how you feel each week, avoid crash diets and self-medication, and see a doctor early if something does not settle.',
+    'ప్రతి వారం మీ ఆరోగ్యం ఎలా ఉందో రాసుకోండి, తీవ్రమైన డైట్‌లు, సొంత వైద్యం వద్దు, ఏదైనా తగ్గకపోతే ముందే వైద్యుడిని కలవండి.',
+    'हर सप्ताह अपनी सेहत का हाल लिखें, अचानक की कड़ी डाइट और अपने-आप दवा लेने से बचें, और कुछ ठीक न हो तो जल्दी डॉक्टर को दिखाएँ।',
+    'ஒவ்வொரு வாரமும் உங்கள் உடல்நிலையை எழுதி வைத்து, கடுமையான உணவுக் கட்டுப்பாடு, சுயமருந்தைத் தவிர்த்து, ஏதாவது சரியாகவில்லை என்றால் முன்கூட்டியே மருத்துவரைப் பாருங்கள்.',
   ],
   relationships: [
-    'Set aside regular family time, listen before you answer, and settle old misunderstandings in a calm, private conversation.',
-    'కుటుంబంతో క్రమం తప్పకుండా సమయం గడపండి, జవాబిచ్చే ముందు వినండి, పాత అపార్థాలను ప్రశాంతంగా, ఏకాంతంగా మాట్లాడి పరిష్కరించుకోండి.',
-    'परिवार के लिए नियमित समय निकालें, जवाब से पहले सुनें और पुरानी गलतफहमियाँ शांति से, एकांत में बात करके सुलझाएँ।',
-    'குடும்பத்துக்காக நேரம் ஒதுக்கி, பதில் சொல்லும் முன் கேட்டு, பழைய தவறான புரிதல்களை அமைதியாகத் தனிமையில் பேசித் தீர்த்துக் கொள்ளுங்கள்.',
+    'Listen before you answer, say sorry first when it matters, and settle old misunderstandings in a calm, private conversation.',
+    'జవాబిచ్చే ముందు వినండి, అవసరమైనప్పుడు ముందుగా క్షమాపణ చెప్పండి, పాత అపార్థాలను ప్రశాంతంగా, ఏకాంతంగా మాట్లాడి పరిష్కరించుకోండి.',
+    'जवाब से पहले सुनें, ज़रूरत हो तो पहले माफ़ी माँगें और पुरानी गलतफहमियाँ शांति से, एकांत में बात करके सुलझाएँ।',
+    'பதில் சொல்லும் முன் கேளுங்கள், தேவைப்படும்போது முதலில் மன்னிப்புக் கேளுங்கள், பழைய தவறான புரிதல்களை அமைதியாகத் தனிமையில் பேசித் தீர்த்துக் கொள்ளுங்கள்.',
   ],
   love: [
-    'Say what you feel plainly and kindly, keep promises small and real, and give trust time to grow.',
-    'మీ భావాన్ని సూటిగా, దయతో చెప్పండి, వాగ్దానాలు చిన్నవిగా, నిజమైనవిగా ఉంచండి, నమ్మకం పెరగడానికి సమయం ఇవ్వండి.',
-    'अपनी बात सीधे और स्नेह से कहें, वादे छोटे और सच्चे रखें और भरोसे को बढ़ने का समय दें।',
-    'உங்கள் உணர்வை நேரடியாகவும் அன்புடனும் சொல்லுங்கள், வாக்குறுதிகளைச் சிறியதாகவும் உண்மையாகவும் வையுங்கள், நம்பிக்கை வளர நேரம் கொடுங்கள்.',
+    'Keep your promises small and real, and take time to know a person well before any big commitment.',
+    'వాగ్దానాలు చిన్నవిగా, నిజమైనవిగా ఉంచండి, ఏ పెద్ద నిబద్ధతకైనా ముందు వ్యక్తిని బాగా తెలుసుకునేందుకు సమయం తీసుకోండి.',
+    'वादे छोटे और सच्चे रखें, और किसी बड़ी प्रतिबद्धता से पहले व्यक्ति को अच्छी तरह जानने का समय लें।',
+    'வாக்குறுதிகளைச் சிறியதாகவும் உண்மையாகவும் வைத்து, பெரிய உறுதிமொழிக்கு முன் ஒருவரை நன்கு அறிய நேரம் எடுத்துக்கொள்ளுங்கள்.',
   ],
 };
 
@@ -384,11 +278,6 @@ export const ANTAR_START: Row = [
 /** {area} */
 export const BEST_AREA: Row = ['Strongest area: {area}.', 'బలమైన రంగం: {area}.', 'सबसे मजबूत क्षेत्र: {area}।', 'வலுவான துறை: {area}.'];
 export const GENTLE_AREA: Row = ['Go gently with {area}.', '{area} విషయంలో మెల్లగా సాగండి.', '{area} में धीरे चलें।', '{area} விஷயத்தில் மெதுவாகச் செல்லுங்கள்.'];
-/** {month} */
-export const EASIER_FROM: Row = ['Easier days begin in {month}.', '{month} నుండి సులభమైన రోజులు మొదలవుతాయి.', '{month} से आसान दिन शुरू होते हैं।', '{month} முதல் எளிய நாட்கள் தொடங்குகின்றன.'];
-/** {festival} {date} */
-export const FESTIVAL_LINE: Row = ['{festival}: {date}.', '{festival}: {date}.', '{festival}: {date}।', '{festival}: {date}.'];
-
 // ── the deep dive ───────────────────────────────────────────────────
 
 /** {area} */

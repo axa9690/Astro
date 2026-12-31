@@ -88,7 +88,7 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   await page.click('.checkout .btn');
   const d = await dl;
   check('off: the email stays on the report-ready screen, read-only, under the heading', (await page.locator('.co-ready + .co-email #co-email').count()) === 1 && (await page.locator('#co-email').inputValue()) === 'buyer@example.com' && (await page.locator('#co-email').evaluate((e) => (e as HTMLInputElement).readOnly)));
-  check('off: the PDF downloads with the brand file name', d.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf', d.suggestedFilename());
+  check('off: the PDF downloads as FirstName_My2027_TaraAstroKundli_EN.pdf', d.suggestedFilename() === 'Test_My2027_TaraAstroKundli_EN.pdf', d.suggestedFilename());
   const readyHeading = await page.evaluate(() => { const e = document.querySelector('.co-ready') as HTMLElement | null; return e ? { size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight), tag: e.tagName, text: e.textContent } : null; });
   check('off: "Your full report is ready" is a large heading (25px or more on a phone, weight 600+)', !!readyHeading && readyHeading.size >= 25 && readyHeading.weight >= 600 && readyHeading.tag === 'H3', JSON.stringify(readyHeading));
   check('off: Cashfree was never contacted', cashfreeCalls === 0 && !requests.some((u) => u.includes('cashfree')));
@@ -185,7 +185,7 @@ const stubSdk = async (page: Page, seen: { opts: unknown }): Promise<void> => {
   const dl2 = page2.waitForEvent('download', { timeout: 90000 });
   await page2.click('text=Check again');
   const d2 = await dl2;
-  check('return: a PAID order restores the details and downloads the PDF', d2.suggestedFilename() === 'Tara-Astro-Kundli-2027-en.pdf');
+  check('return: a PAID order restores the details and downloads the PDF', d2.suggestedFilename() === 'Test_My2027_TaraAstroKundli_EN.pdf');
   const paidTiles = await tileState(page2);
   check('return: a verified PAID order shows the tile details clear', !paidTiles.locked && paidTiles.filter === 'none', JSON.stringify(paidTiles));
   check('return: stored birth details were removed after the download', (await page2.evaluate(() => localStorage.getItem('tak.pending'))) === null);

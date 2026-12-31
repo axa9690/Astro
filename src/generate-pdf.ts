@@ -16,7 +16,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { buildFonts, type FontMode, type FontSetup } from './fonts';
 import { LOCALES } from './i18n';
 import { LANGS, validateReport, type ChartStyle, type Lang, type ReportData } from './types/report';
-import { buildViewModel, TOTAL_PAGES } from './view-model';
+import { buildViewModel, expectedPageCount } from './view-model';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_DATA = path.join(ROOT, 'src/data/mock-chart.json');
@@ -25,7 +25,6 @@ const DEFAULT_OUT = path.join(ROOT, 'out');
 const PARTIALS_DIR = path.join(ROOT, 'src/templates/partials');
 const LOGO_PATH = path.join(ROOT, 'src/assets/logo.png');
 const PX_PER_MM = 96 / 25.4;
-const EXPECTED_PAGES = TOTAL_PAGES;
 
 // ───────────────────────── Public API ─────────────────────────
 
@@ -136,7 +135,8 @@ async function renderOnce(
       displayHeaderFooter: false,
     });
     const pages = countPdfPages(pdf);
-    if (pages !== EXPECTED_PAGES) warnings.push(`Expected ${EXPECTED_PAGES} pages but the PDF has ${pages}`);
+    const expected = expectedPageCount(data, opts.asOf);
+    if (pages !== expected) warnings.push(`Expected ${expected} pages but the PDF has ${pages}`);
 
     return { pdf, html, pages, warnings };
   } finally {

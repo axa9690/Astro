@@ -177,7 +177,7 @@ export interface PredictionPoint {
   text: LocalizedText;
 }
 
-/** The reasoning behind one life area: natal foundation, 2027 timing, and practical guidance. */
+/** The reasoning behind one life area: natal foundation (technical, never printed), 2027 timing and practical guidance (plain words). */
 export interface AreaInsight {
   /** Natal houses, house lords and significators for this area. */
   foundation: LocalizedText[];
@@ -375,3 +375,6 @@ export function validateReport(data: ReportData): void {
     throw new Error(`Invalid report data:\n - ${problems.join('\n - ')}`);
   }
 }
+
+/** Month notes hold several sentences joined by this character, so the view model can drop the optional ones on a tight page. */
+export const NOTE_BREAK = '\n';

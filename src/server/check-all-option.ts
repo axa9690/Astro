@@ -11,7 +11,7 @@ import { loadPaymentsConfig } from './payments';
 import { buildReport, validateAnswers, type PersonInput } from '../engine/build-report';
 import { DEFAULT_STEP } from '../engine/content-facts';
 import { labelsFor } from '../i18n';
-import { renderPanchangamPdf, validateReport, type ReportData } from '../index';
+import { expectedPageCount, renderPanchangamPdf, validateReport, type ReportData } from '../index';
 
 process.env['TRUST_PROXY'] = '1';
 let failed = 0;
@@ -38,7 +38,7 @@ check('validation still rejects an unknown second answer and a bad decision id',
 const adult = buildReport({ ...person, answers: { focus: 'career', age: 'a31', decision: 'all', second: 'all', practice: 'daily' } });
 check('the report keeps second = "all" and passes validateReport', adult.personal?.second === 'all' && (() => { try { validateReport(adult); return true; } catch { return false; } })());
 check('Question 3 "all": the deep dive names it generally and uses the area\'s default step (no one-concern step)', adult.personal?.deepDive?.question.en === 'Career: Everything on your mind' && adult.personal.deepDive.steps[0]?.en === DEFAULT_STEP.career[0]);
-check('Question 3 "all": the area card guidance line names it generally too', /Everything on your mind/.test(adult.predictions.career.insight?.guidance[0]?.en ?? ''));
+check('Question 3 "all": the area card guidance line is a general plan without a quoted question', /best windows for moving ahead/.test(adult.predictions.career.insight?.guidance[0]?.en ?? '') && !/Everything on your mind/.test(adult.predictions.career.insight?.guidance[0]?.en ?? '') && !/मन की सभी बातें/.test(adult.predictions.career.insight?.guidance[0]?.hi ?? ''));
 for (const l of ['te', 'hi', 'ta'] as const) check(`Question 3 "all" in ${l}: the deep dive and card line are in ${l}`, adult.personal?.deepDive?.question[l] !== adult.personal?.deepDive?.question.en && (adult.predictions.career.insight?.guidance[0]?.[l] ?? '') !== '');
 const onlyOne = buildReport({ ...person, answers: { focus: 'career', age: 'a31', decision: 'change', second: 'finances' } });
 const nothing = buildReport({ ...person, answers: { focus: 'career', age: 'a31', decision: 'none', second: 'none' } });
@@ -48,7 +48,7 @@ check('"guide me" + second "all" is accepted and keeps the broad report', guideA
 
 // ── 3. the PDF: the "For you" tag marks every other area for "all" ──
 const forYou = labelsFor('en').forYou;
-const tags = async (d: ReportData): Promise<number> => { const r = await renderPanchangamPdf(d, 'en'); if (r.warnings.length || r.pages !== 7) throw new Error(`layout: ${r.warnings.join('; ')} pages=${r.pages}`); return r.html.split(`>${forYou}<`).length - 1; };
+const tags = async (d: ReportData): Promise<number> => { const r = await renderPanchangamPdf(d, 'en'); if (r.warnings.length || r.pages !== expectedPageCount(d)) throw new Error(`layout: ${r.warnings.join('; ')} pages=${r.pages}`); return r.html.split(`>${forYou}<`).length - 1; };
 const [tAll, tOne, tNone] = [await tags(adult), await tags(onlyOne), await tags(nothing)];
 check('PDF: the "For you" tag is on the main area plus every other area for "all" (5), 2 for one extra area, 1 for none', tAll === 5 && tOne === 2 && tNone === 1, `all=${tAll} one=${tOne} none=${tNone}`);
 const young = buildReport({ ...person, birthDate: '2010-03-01', answers: { focus: 'family', age: 'u21', decision: 'all', second: 'all' } }, );

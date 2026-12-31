@@ -2,10 +2,12 @@
   <h2>{{@root.labels.deepTitle}}</h2>
   <p class="deep-q">{{question}}</p>
   <p class="deep-a"><b>{{@root.labels.deepAnswer}}</b>{{answer}}</p>
+  {{#if showWhen}}
   <div class="deep-when">
     <div class="act"><b>{{@root.labels.deepAct}}</b><p>{{act}}</p></div>
     <div class="pause"><b>{{@root.labels.deepPause}}</b><p>{{pause}}</p></div>
   </div>
+  {{/if}}
   <h4>{{@root.labels.deepSteps}}</h4>
   <ol>{{#each steps}}<li>{{this}}</li>{{/each}}</ol>
 </section>

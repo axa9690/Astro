@@ -43,7 +43,7 @@ const en: SummaryWords = {
   satText: (s, h) => `Saturn moves through ${s}, the ${en.ordinal(h)} house from your Moon sign. Steady effort pays off.`,
   mahaHead: (m) => `Your ${m} Mahadasha shapes your 2027.`,
   mahaText: (m) => `Your ${m} period runs through 2027. Your report shows how to use each month.`,
-  insideHead: 'Inside your full 7-page report',
+  insideHead: 'Inside your full report',
   inside: (r, d, m) => [
     'A note for each of the 12 months',
     `${r} simple remedies, lucky colours, gem and number`,
@@ -67,7 +67,7 @@ const te: SummaryWords = {
   satText: (s, h) => `శని ${s} రాశిలో, మీ చంద్ర రాశి నుండి ${te.ordinal(h)} ఇంట్లో ఉన్నాడు. నిలకడైన కృషికి ఫలితం దక్కుతుంది.`,
   mahaHead: (m) => `మీ ${m} మహాదశ మీ 2027ను నడిపిస్తుంది.`,
   mahaText: (m) => `మీ ${m} దశ 2027 అంతా కొనసాగుతుంది. ప్రతి నెలను ఎలా వాడుకోవాలో మీ రిపోర్ట్ చూపిస్తుంది.`,
-  insideHead: 'మీ పూర్తి 7 పేజీల రిపోర్ట్ లోపల',
+  insideHead: 'మీ పూర్తి రిపోర్ట్ లోపల',
   inside: (r, d, m) => [
     '12 నెలలకూ ఒక్కో నోట్',
     `${r} సులభమైన పరిహారాలు, అదృష్ట రంగులు, రత్నం, సంఖ్య`,
@@ -91,7 +91,7 @@ const hi: SummaryWords = {
   satText: (s, h) => `शनि ${s} राशि में, आपकी चंद्र राशि से भाव ${hi.ordinal(h)} में हैं। लगातार मेहनत का फल मिलेगा।`,
   mahaHead: (m) => `आपकी ${m} महादशा आपके 2027 को दिशा देती है।`,
   mahaText: (m) => `आपकी ${m} दशा पूरे 2027 में चलेगी। रिपोर्ट बताती है कि हर महीने का अच्छा उपयोग कैसे करें।`,
-  insideHead: 'आपकी पूरी 7 पन्नों की रिपोर्ट में क्या है',
+  insideHead: 'आपकी पूरी रिपोर्ट में क्या है',
   inside: (r, d, m) => [
     'हर महीने के लिए एक नोट',
     `${r} सरल उपाय, शुभ रंग, रत्न और अंक`,
@@ -115,7 +115,7 @@ const ta: SummaryWords = {
   satText: (s, h) => `சனி ${s} ராசியில், உங்கள் சந்திர ராசியிலிருந்து ${ta.ordinal(h)} வீட்டில் உள்ளார். நிலையான முயற்சிக்குப் பலன் கிடைக்கும்.`,
   mahaHead: (m) => `உங்கள் ${m} மகா தசை உங்கள் 2027-ஐ வழிநடத்துகிறது.`,
   mahaText: (m) => `உங்கள் ${m} தசை 2027 முழுவதும் தொடரும். ஒவ்வொரு மாதத்தையும் எப்படிப் பயன்படுத்துவது என்பதை அறிக்கை காட்டும்.`,
-  insideHead: 'உங்கள் முழு 7 பக்க அறிக்கையில் என்ன இருக்கிறது',
+  insideHead: 'உங்கள் முழு அறிக்கையில் என்ன இருக்கிறது',
   inside: (r, d, m) => [
     'ஒவ்வொரு மாதத்துக்கும் ஒரு குறிப்பு',
     `${r} எளிய பரிகாரங்கள், அதிர்ஷ்ட நிறங்கள், ரத்தினம், எண்`,

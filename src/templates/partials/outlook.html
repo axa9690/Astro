@@ -6,12 +6,6 @@
     </div>
   </div>
   <p class="summary">{{summary}}</p>
-  {{#if foundation.length}}
-  <div class="blk">
-    <h4>{{@root.labels.blockFoundation}}</h4>
-    <ul>{{#each foundation}}<li>{{this}}</li>{{/each}}</ul>
-  </div>
-  {{/if}}
   {{#if timing.length}}
   <div class="blk">
     <h4>{{@root.labels.blockTiming}}</h4>

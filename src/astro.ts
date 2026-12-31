@@ -97,6 +97,8 @@ export const dignityOf = (planet: PlanetKey, signIdx: number): Dignity => {
   return 'none';
 };
 
+export type Strength = 'exalted' | 'own' | 'friend' | 'neutral' | 'enemy' | 'debilitated';
+
 export const isPlanetKey = (s: string): s is PlanetKey => (PLANET_KEYS as readonly string[]).includes(s);
 
 /** Minimum age for the Love, Romance and Intimacy section. */

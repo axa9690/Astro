@@ -18,14 +18,25 @@ export const LOCALES: Record<Lang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi
 // ───────────────────────── UI labels ─────────────────────────
 
 /**
- * The business's disclaimer, word for word. It is shown in full on /terms, under the checkout button, in the delivery email and (English
- * reports) on page 7 of the PDF. Telugu, Hindi and Tamil PDFs keep their own earlier text (see `disclaimer` below). Change it only
+ * The business's disclaimer, word for word. It is shown in full on /terms, under the checkout button, in the delivery email and (all four
+ * report languages) on page 7 of the PDF. Telugu, Hindi and Tamil PDFs carry the same four sentences (`DISCLAIMER_BODY`). Change it only
  * with the owner's say-so: `npm run check:disclaimer` compares every copy with the exact wording.
  */
 export const DISCLAIMER_EN =
   'Disclaimer: Astrological guidance is an interpretation only and does not guarantee specific outcomes or results. Any health-related insights in this report are strictly astrological in nature and should not be taken as medical testing, diagnosis, or treatment advice. This report is not a substitute for professional medical, financial, or legal advice. Always consult qualified professionals before making major health, financial, or legal decisions.';
 /** The same text without the "Disclaimer:" lead-in (the PDF box has "Disclaimer" as its title). */
 const DISCLAIMER_EN_BODY = DISCLAIMER_EN.replace(/^Disclaimer:\s*/, '');
+
+/**
+ * The same four sentences in Telugu, Hindi and Tamil (without the lead-in word), as printed on page 7 of those PDFs. They are the
+ * translations already used under the checkout button (`co.disclaimer` in `src/site/i18n/*.json`); `npm run check:disclaimer`
+ * fails if the two copies drift apart. AI-drafted: a native reader should review them.
+ */
+export const DISCLAIMER_BODY: Record<'te' | 'hi' | 'ta', string> = {
+  te: 'జ్యోతిష్య మార్గదర్శనం కేవలం ఒక వివరణ మాత్రమే; నిర్దిష్ట ఫలితాలకు హామీ ఇవ్వదు. ఈ నివేదికలోని ఆరోగ్య సంబంధిత విషయాలు పూర్తిగా జ్యోతిష్యపరమైనవే; వాటిని వైద్య పరీక్ష, నిర్ధారణ లేదా చికిత్స సలహాగా భావించకూడదు. ఈ నివేదిక వృత్తిపరమైన వైద్య, ఆర్థిక లేదా న్యాయ సలహాకు ప్రత్యామ్నాయం కాదు. ఆరోగ్యం, ఆర్థికం లేదా న్యాయపరమైన ముఖ్య నిర్ణయాలు తీసుకునే ముందు అర్హులైన నిపుణులను తప్పకుండా సంప్రదించండి.',
+  hi: 'ज्योतिषीय मार्गदर्शन केवल एक व्याख्या है और किसी विशेष परिणाम की गारंटी नहीं देता। इस रिपोर्ट में स्वास्थ्य से जुड़ी बातें पूरी तरह ज्योतिषीय हैं; इन्हें चिकित्सीय जाँच, निदान या उपचार की सलाह न समझें। यह रिपोर्ट पेशेवर चिकित्सीय, वित्तीय या कानूनी सलाह का विकल्प नहीं है। स्वास्थ्य, वित्त या कानून से जुड़े बड़े निर्णय लेने से पहले हमेशा योग्य विशेषज्ञों से सलाह लें।',
+  ta: 'ஜோதிட வழிகாட்டுதல் ஒரு விளக்கம் மட்டுமே; குறிப்பிட்ட பலன்களுக்கு உத்தரவாதம் அளிக்காது. இந்த அறிக்கையில் உள்ள உடல்நலம் தொடர்பான கருத்துகள் முழுக்க ஜோதிடம் சார்ந்தவை; அவற்றை மருத்துவப் பரிசோதனை, நோய் கண்டறிதல் அல்லது சிகிச்சை ஆலோசனையாகக் கருதக்கூடாது. இந்த அறிக்கை தொழில்முறை மருத்துவ, நிதி அல்லது சட்ட ஆலோசனைக்கு மாற்று அல்ல. உடல்நலம், நிதி அல்லது சட்டம் தொடர்பான முக்கிய முடிவுகளை எடுக்கும் முன் தகுதியுள்ள நிபுணர்களை எப்போதும் கலந்தாலோசியுங்கள்.',
+};
 
 const LABEL_TEXT = {
   reportTitle: t('2027 Panchangam Report', '2027 పంచాంగ ఫలితాల నివేదిక', '2027 पंचांग फल रिपोर्ट', '2027 பஞ்சாங்கப் பலன் அறிக்கை'),
@@ -136,7 +147,10 @@ const LABEL_TEXT = {
   keyMonthNote: t('Outlined: the month you asked about', 'గీత గీసిన నెల: మీరు అడిగినది', 'रेखांकित: आपका चुना हुआ महीना', 'கோடிட்டது: நீங்கள் கேட்ட மாதம்'),
   legendLow: t('Challenging', 'కఠినం', 'कठिन', 'சவால்'),
   legendHigh: t('Excellent', 'అద్భుతం', 'उत्तम', 'மிகச் சிறப்பு'),
-  monthNotes: t('What each month brings (houses counted from your Moon sign)', 'ప్రతి నెల ఏమి తెస్తుంది (భావాలు మీ చంద్ర రాశి నుండి లెక్క)', 'हर महीना क्या लाता है (भाव आपकी चंद्र राशि से गिने गए)', 'ஒவ்வொரு மாதமும் தருவது (பாவங்கள் உங்கள் சந்திர ராசியிலிருந்து)'),
+  monthNotes: t('What each month brings', 'ప్రతి నెల ఏమి తెస్తుంది', 'हर महीना क्या लाता है', 'ஒவ்வொரு மாதமும் தருவது'),
+  glanceTitle: t('Your 2027 at a glance', 'మీ 2027 ఒక్క చూపులో', 'आपका 2027 एक नज़र में', 'உங்கள் 2027 ஒரே பார்வையில்'),
+  glanceNote: t('The months when each part of your life is strongest. Plan your biggest steps for these, and use the rest to prepare.', 'మీ జీవితంలోని ప్రతి భాగం అత్యంత బలంగా ఉండే నెలలు. మీ పెద్ద అడుగులను వీటికి ప్రణాళిక వేయండి, మిగిలిన నెలలను సిద్ధతకు వాడుకోండి.', 'आपके जीवन के हर हिस्से के सबसे मज़बूत महीने। अपने सबसे बड़े कदम इन्हीं के लिए तय करें और बाकी महीनों को तैयारी में लगाएँ।', 'உங்கள் வாழ்வின் ஒவ்வொரு பகுதியும் மிக வலுவாக இருக்கும் மாதங்கள். உங்கள் பெரிய அடிகளை இவற்றுக்குத் திட்டமிட்டு, மற்ற மாதங்களைத் தயாரிப்புக்குப் பயன்படுத்துங்கள்.'),
+  glanceNone: t('Steady through the year', 'సంవత్సరమంతా స్థిరంగా', 'पूरे वर्ष स्थिर', 'ஆண்டு முழுவதும் நிலையானது'),
   bestMonths: t('Best months', 'అనుకూల నెలలు', 'अनुकूल महीने', 'நல்ல மாதங்கள்'),
   caution: t('Watch out', 'జాగ్రత్త', 'सावधानी', 'கவனம்'),
   scoreNote: t(
@@ -190,12 +204,12 @@ const LABEL_TEXT = {
 
   closingBlessing: t('Sarve Jana Sukhino Bavanthu', 'సర్వే జనాః సుఖినో భవంతు', 'सर्वे जनाः सुखिनो भवन्तु', 'ஸர்வே ஜனா: ஸுகினோ பவந்து'),
 
-  disclaimerTitle: t('Disclaimer', 'గమనిక', 'ध्यान दें', 'குறிப்பு'),
+  disclaimerTitle: t('Disclaimer', 'నిరాకరణ', 'अस्वीकरण', 'பொறுப்புத் துறப்பு'),
   disclaimer: t(
     `This report is based on traditional Vedic (nirayana, Lahiri) calculations and the Telugu Panchangam for 2027. ${DISCLAIMER_EN_BODY}`,
-    'ఈ నివేదిక సంప్రదాయ వైదిక (నిరయన, లాహిరి) గణనలు మరియు 2027 తెలుగు పంచాంగం ఆధారంగా రూపొందించబడింది. ఇది కేవలం మార్గదర్శనం, ఆత్మపరిశీలన కోసమే; వైద్య, న్యాయ లేదా ఆర్థిక సలహా కాదు. ముఖ్యమైన నిర్ణయాలకు తగిన నిపుణులను సంప్రదించండి.',
-    'यह रिपोर्ट पारंपरिक वैदिक (निरयन, लाहिरी) गणनाओं और 2027 के तेलुगु पंचांग पर आधारित है। यह केवल मार्गदर्शन और चिंतन के लिए है; यह चिकित्सीय, कानूनी या वित्तीय सलाह नहीं है। महत्वपूर्ण निर्णयों के लिए योग्य विशेषज्ञों से परामर्श करें।',
-    'இந்த அறிக்கை பாரம்பரிய வேத (நிரயன, லாஹிரி) கணிதங்கள் மற்றும் 2027 தெலுங்கு பஞ்சாங்கத்தை அடிப்படையாகக் கொண்டது. இது வழிகாட்டுதலுக்கும் சிந்தனைக்கும் மட்டுமே; மருத்துவ, சட்ட அல்லது நிதி ஆலோசனை அல்ல. முக்கிய முடிவுகளுக்குத் தகுந்த நிபுணர்களை அணுகவும்.',
+    `ఈ నివేదిక సంప్రదాయ వైదిక (నిరయన, లాహిరి) గణనలు మరియు 2027 తెలుగు పంచాంగం ఆధారంగా రూపొందించబడింది. ${DISCLAIMER_BODY.te}`,
+    `यह रिपोर्ट पारंपरिक वैदिक (निरयन, लाहिरी) गणनाओं और 2027 के तेलुगु पंचांग पर आधारित है। ${DISCLAIMER_BODY.hi}`,
+    `இந்த அறிக்கை பாரம்பரிய வேத (நிரயன, லாஹிரி) கணிதங்கள் மற்றும் 2027 தெலுங்கு பஞ்சாங்கத்தை அடிப்படையாகக் கொண்டது. ${DISCLAIMER_BODY.ta}`,
   ),
   sampleNote: t('Sample chart for demonstration', 'ఇది నమూనా జాతకం (డెమో)', 'यह नमूना कुंडली (डेमो) है', 'இது மாதிரி ஜாதகம் (டெமோ)'),
 } satisfies Record<string, LocalizedText>;

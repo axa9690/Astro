@@ -10,7 +10,7 @@ import { createApp } from './index';
 import { loadPaymentsConfig } from './payments';
 import { createMailer, type MailMessage } from '../lib/mailer';
 import { DISCLAIMER_EN, labelsFor } from '../i18n';
-import { renderPanchangamPdfs, TOTAL_PAGES, type ReportData } from '../index';
+import { expectedPageCount, renderPanchangamPdfs, type ReportData } from '../index';
 
 // Typed here on purpose, separately from the constant in the code: the two must stay identical.
 const EXACT =
@@ -78,12 +78,12 @@ check('footer note (en) is the short version: guidance only, no guaranteed outco
   const out = await renderPanchangamPdfs(data, ['en', 'te', 'hi', 'ta']);
   const en = out.en;
   const last = en.html.slice(en.html.lastIndexOf('<div class="disclaimer">'));
-  check('PDF (en): page 7 has the disclaimer box titled "Disclaimer" with the full wording', /<div class="disclaimer"><b>Disclaimer<\/b>/.test(en.html) && plain(last).includes(BODY));
-  check('PDF (en): still 7 pages and no overflow warning', en.pages === TOTAL_PAGES && en.warnings.length === 0, JSON.stringify(en.warnings));
+  check('PDF (en): the last page has the disclaimer box titled "Disclaimer" with the full wording', /<div class="disclaimer"><b>Disclaimer<\/b>/.test(en.html) && plain(last).includes(BODY));
+  check('PDF (en): the expected page count (8 for a reader aged 21+) and no overflow warning', en.pages === expectedPageCount(data) && en.warnings.length === 0, JSON.stringify(en.warnings));
   for (const lang of ['te', 'hi', 'ta'] as const) {
     const r = out[lang];
     const own = labelsFor(lang).disclaimer;
-    check(`PDF (${lang}): page 7 keeps its own ${lang} text (not replaced by the English one), 7 pages, no overflow`, plain(r.html).includes(own) && !plain(r.html).includes(BODY) && r.pages === TOTAL_PAGES && r.warnings.length === 0, JSON.stringify(r.warnings));
+    check(`PDF (${lang}): the last page keeps its own ${lang} text (not replaced by the English one), expected page count, no overflow`, plain(r.html).includes(own) && !plain(r.html).includes(BODY) && r.pages === expectedPageCount(data) && r.warnings.length === 0, JSON.stringify(r.warnings));
   }
 }
 

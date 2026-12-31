@@ -358,15 +358,22 @@ td.num, th.num { text-align: center; }
 .caution b { color: var(--accent); font-weight: 700; margin-right: 1mm; }
 
 /* ───────────── Page 6: month notes ───────────── */
-.notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5mm 2.4mm; }
-.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--gold); border-radius: 1.6mm; padding: 1mm 2.6mm 1.2mm; }
-.mnote h5 { font-size: 8.4pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.2mm; }
-.mnote p { font-size: calc(7.7pt * var(--ps)); }
+.notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; gap: 1.5mm 2.4mm; } /* Jan | Feb, Mar | Apr, ... read left to right */
+.mnote { background: #fff; border: 0.3mm solid var(--line); border-top: 1.1mm solid var(--gold); border-radius: 1.6mm; padding: 1.4mm 3mm 1.8mm; }
+.mnote h5 { font-size: 9.2pt; font-weight: 700; color: var(--indigo-700); margin-bottom: 0.6mm; }
+.mnote p { font-size: calc(8.1pt * var(--ps)); }
 .mnote .hl { font-weight: 700; }
 .foryou { display: inline-block; vertical-align: 2pt; margin-left: 2mm; padding: 0.3mm 2.2mm; border-radius: 3mm; background: var(--accent); color: #fff; font-size: 7pt; font-weight: 700; letter-spacing: 0.02em; }
 .strip .cell.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
 .strip .mh.key { font-weight: 700; color: #B8860B; }
 .legend .keynote { margin-right: auto; color: #B8860B; }
+.glance-card { margin-top: 3mm; }
+.glance-note { font-size: calc(8.3pt * var(--ps)); color: var(--muted); margin-bottom: 2mm; }
+.glance-rows { display: flex; flex-direction: column; gap: 1.4mm; }
+.glance-row { display: grid; grid-template-columns: 44mm 1fr; align-items: center; gap: 3mm; border-left: 0.9mm solid var(--accent); padding: 0.8mm 0 0.8mm 2.4mm; border-bottom: 0.2mm solid #EFE6CC; }
+.glance-name { font-size: 8.8pt; font-weight: 700; color: var(--accent); }
+.glance-months { display: flex; flex-wrap: wrap; gap: 1.2mm; }
+.glance-none { font-size: 8pt; color: var(--muted); }
 .mnote.key { outline: 0.5mm solid #B8860B; outline-offset: 0.2mm; }
 
 /* ───────────── Page 7 ───────────── */
@@ -401,9 +408,10 @@ td.num, th.num { text-align: center; }
   color: #4C4766;
 }
 .disclaimer b { display: block; color: var(--indigo-700); font-size: 8.4pt; margin-bottom: 0.6mm; }
-.page-7 .page-foot { margin-top: 0; }
-.page-7 .card { padding: 2.8mm 4.2mm; }
-.page-7 .card > h2 { padding-bottom: 1.2mm; margin-bottom: 1.4mm; }
+.page-last { gap: 3mm; }
+.page-last .page-foot { margin-top: 0; }
+.page-last .card { padding: 2.8mm 4.2mm; }
+.page-last .card > h2 { padding-bottom: 1.2mm; margin-bottom: 1.4mm; }
 </style>
 </head>
 <body>
@@ -609,15 +617,39 @@ td.num, th.num { text-align: center; }
   {{#each outlookLife}}
   {{> outlook}}
   {{/each}}
-  {{#if love}}
-  {{#with love}}{{> outlook adults=@root.labels.adultsNote}}{{/with}}
-  {{/if}}
 
-  {{> foot n=5}}
+  {{> foot n=pg.life}}
 </section>
 
-<!-- ═════════════════ PAGE 6 ═════════════════ -->
-<section class="page page-6">
+{{#if love}}
+<!-- ═════════════════ PAGE 6 (readers 21+): love and the year at a glance ═════════════════ -->
+<section class="page page-love">
+  {{> frame}}
+  {{> head}}
+
+  {{#with love}}{{> outlook adults=@root.labels.adultsNote}}{{/with}}
+
+  {{#with atGlance}}
+  <section class="card glance-card">
+    <h2>{{title}}</h2>
+    <p class="glance-note">{{note}}</p>
+    <div class="glance-rows">
+      {{#each rows}}
+      <div class="glance-row" style="--accent:{{accent}}">
+        <span class="glance-name">{{title}}</span>
+        <span class="glance-months">{{#if months.length}}{{#each months}}<span class="month">{{this}}</span>{{/each}}{{else}}<span class="glance-none">{{none}}</span>{{/if}}</span>
+      </div>
+      {{/each}}
+    </div>
+  </section>
+  {{/with}}
+
+  {{> foot n=pg.love}}
+</section>
+{{/if}}
+
+<!-- ═════════════════ MONTH NOTES ═════════════════ -->
+<section class="page page-months">
   {{> frame}}
   {{> head}}
 
@@ -630,11 +662,11 @@ td.num, th.num { text-align: center; }
     </div>
   </section>
 
-  {{> foot n=6}}
+  {{> foot n=pg.months}}
 </section>
 
 <!-- ═════════════════ PAGE 7 ═════════════════ -->
-<section class="page page-7">
+<section class="page page-last">
   {{> frame}}
   {{> head}}
 
@@ -668,7 +700,7 @@ td.num, th.num { text-align: center; }
   </section>
 
   <div class="disclaimer"><b>{{labels.disclaimerTitle}}</b>{{labels.disclaimer}}</div>
-  <footer class="page-foot closing-foot"><span>{{#if footer.sample}}{{footer.sample}}{{else}}{{brand}}{{/if}}</span><span class="closing">{{closing}}</span><span>7 / {{totalPages}}</span></footer>
+  <footer class="page-foot closing-foot"><span>{{#if footer.sample}}{{footer.sample}}{{else}}{{brand}}{{/if}}</span><span class="closing">{{closing}}</span><span>{{pg.last}} / {{totalPages}}</span></footer>
 </section>
 
 </body>

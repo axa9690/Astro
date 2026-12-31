@@ -133,130 +133,6 @@ export const DIGNITY_WORD: Record<'exalted' | 'own' | 'debilitated', Row> = {
 
 // ── timing: transits and dasha in 2027 ──────────────────────────────
 
-export const SLOW_OCCUPIES: Row = [
-  '{range}: {planet} moves through {sign}, which is your {house} ({topic}).',
-  '{range}: {planet} {sign}లో సంచరిస్తాడు; ఇది మీ {house} ({topic}).',
-  '{range}: {planet} {sign} में गोचर करता है, जो आपका {house} ({topic}) है।',
-  '{range}: {planet} {sign}-இல் சஞ்சரிக்கிறார்; இது உங்கள் {house} ({topic}).',
-];
-export const SLOW_ASPECTS: Row = [
-  '{range}: {planet} in {sign} looks at your {house} ({topic}).',
-  '{range}: {planet} {sign}లో ఉండి మీ {house} ({topic}) వైపు చూస్తాడు.',
-  '{range}: {planet} {sign} में रहकर आपके {house} ({topic}) को देखता है।',
-  '{range}: {planet} {sign}-இல் இருந்து உங்கள் {house} ({topic}) பாவத்தைப் பார்க்கிறார்.',
-];
-export const SLOW_AWAY: Row = [
-  '{planet} does not touch your {topic} houses in 2027, so it stays in the background.',
-  '2027లో {planet} మీ {topic} భావాలను తాకడు; కాబట్టి నేపథ్యంలోనే ఉంటాడు.',
-  '2027 में {planet} आपके {topic} भावों को नहीं छूता, इसलिए पृष्ठभूमि में रहता है।',
-  '2027-ல் {planet} உங்கள் {topic} பாவங்களைத் தொடுவதில்லை; ஆகவே பின்னணியில் இருப்பார்.',
-];
-/** Appended once when Saturn touches the area. */
-export const SATURN_EFFECT: Record<OutlookCategory, Row> = {
-  career: [
-    'Saturn rules work: expect more responsibility and slower, lasting progress, and patience is rewarded.',
-    'శని పనికి అధిపతి: బాధ్యతలు పెరిగి, పురోగతి నెమ్మదిగా కానీ స్థిరంగా ఉంటుంది; ఓర్పుకు ఫలితం దక్కుతుంది.',
-    'शनि कर्म के स्वामी हैं: ज़िम्मेदारी बढ़ेगी, प्रगति धीमी पर स्थायी होगी, और धैर्य का फल मिलेगा।',
-    'சனி உழைப்பின் அதிபதி: பொறுப்புகள் கூடும், முன்னேற்றம் மெதுவாக ஆனால் நிலையாக இருக்கும்; பொறுமைக்குப் பலன் உண்டு.',
-  ],
-  finances: [
-    'Saturn tightens spending and rewards steady saving, so avoid risky shortcuts.',
-    'శని ఖర్చులను బిగిస్తాడు, క్రమమైన పొదుపును ఆదరిస్తాడు; ప్రమాదకర దగ్గరి దారులు వద్దు.',
-    'शनि खर्च कसते हैं और नियमित बचत का फल देते हैं, इसलिए जोखिम भरे शॉर्टकट से बचें।',
-    'சனி செலவுகளை இறுக்கி, நிலையான சேமிப்புக்குப் பலன் தருவார்; ஆபத்தான குறுக்கு வழிகள் வேண்டாம்.',
-  ],
-  health: [
-    'Saturn asks for regular routine and rest, with care for bones, joints and teeth, and no overwork.',
-    'శని క్రమమైన దినచర్య, విశ్రాంతిని కోరుతాడు; ఎముకలు, కీళ్ళు, దంతాల పట్ల జాగ్రత్త, అతిగా పని వద్దు.',
-    'शनि नियमित दिनचर्या और विश्राम माँगते हैं; हड्डियों, जोड़ों और दाँतों का ध्यान रखें, अधिक काम न करें।',
-    'சனி நிலையான வழக்கத்தையும் ஓய்வையும் கேட்பார்; எலும்பு, மூட்டு, பல் கவனம் தேவை; அதிக வேலை வேண்டாம்.',
-  ],
-  relationships: [
-    'Saturn tests commitments and asks for patience and honesty, and bonds that last grow deeper.',
-    'శని బాధ్యతలను పరీక్షిస్తాడు; ఓర్పు, నిజాయితీ కోరతాడు; నిలిచే బంధాలు మరింత లోతవుతాయి.',
-    'शनि प्रतिबद्धता की परीक्षा लेते हैं और धैर्य व ईमानदारी माँगते हैं; टिकने वाले रिश्ते और गहरे होते हैं।',
-    'சனி உறுதிப்பாட்டைச் சோதிப்பார்; பொறுமையும் நேர்மையும் கேட்பார்; நிலைக்கும் உறவுகள் ஆழமாகும்.',
-  ],
-  love: [
-    'Saturn slows romance and asks for sincerity, so avoid hurry and let trust grow.',
-    'శని ప్రేమను నెమ్మదింపజేసి నిజాయితీని కోరతాడు; తొందర వద్దు, నమ్మకం పెరగనివ్వండి.',
-    'शनि प्रेम की गति धीमी करते हैं और सच्चाई माँगते हैं; जल्दबाज़ी न करें, भरोसा बढ़ने दें।',
-    'சனி காதலை மெதுவாக்கி நேர்மையைக் கேட்பார்; அவசரம் வேண்டாம், நம்பிக்கை வளரட்டும்.',
-  ],
-};
-export const JUPITER_EFFECT: Record<OutlookCategory, Row> = {
-  career: [
-    'Jupiter brings guidance, good advisers and recognition: a fine time for learning and for stepping up.',
-    'గురుడు మార్గదర్శనం, మంచి సలహాదారులు, గుర్తింపును ఇస్తాడు; నేర్చుకోవడానికి, ఎదగడానికి మంచి సమయం.',
-    'गुरु मार्गदर्शन, अच्छे सलाहकार और मान्यता देते हैं; सीखने और आगे बढ़ने का अच्छा समय।',
-    'குரு வழிகாட்டுதல், நல்ல ஆலோசகர்கள், அங்கீகாரம் தருவார்; கற்கவும் உயரவும் நல்ல நேரம்.',
-  ],
-  finances: [
-    'Jupiter is the planet of wealth: gains, savings and good financial advice come more easily.',
-    'గురుడు సంపదకు కారకుడు: లాభాలు, పొదుపు, మంచి ఆర్థిక సలహా సులభంగా అందుతాయి.',
-    'गुरु धन के कारक हैं: लाभ, बचत और अच्छी आर्थिक सलाह अधिक सहजता से मिलती है।',
-    'குரு செல்வத்தின் காரகர்: லாபம், சேமிப்பு, நல்ல நிதி ஆலோசனை எளிதில் கிடைக்கும்.',
-  ],
-  health: [
-    'Jupiter supports recovery and a hopeful mind, though watch overeating and weight.',
-    'గురుడు కోలుకోవడానికి, ఆశావహ మనసుకు తోడ్పడతాడు; అతిగా తినడం, బరువు పట్ల జాగ్రత్త.',
-    'गुरु स्वास्थ्य-लाभ और आशावादी मन में सहायक हैं; अधिक खाने और वज़न का ध्यान रखें।',
-    'குரு குணமாதலுக்கும் நம்பிக்கை மனத்திற்கும் உதவுவார்; அதிகம் சாப்பிடுவதும் எடையும் கவனம்.',
-  ],
-  relationships: [
-    'Jupiter blesses family bonds and brings goodwill, support and chances to commit.',
-    'గురుడు కుటుంబ బంధాలను ఆశీర్వదిస్తాడు; సద్భావం, తోడ్పాటు, నిబద్ధతకు అవకాశాలను ఇస్తాడు.',
-    'गुरु पारिवारिक बंधनों को आशीर्वाद देते हैं और सद्भाव, सहयोग व प्रतिबद्धता के अवसर लाते हैं।',
-    'குரு குடும்ப உறவுகளை ஆசீர்வதித்து நல்லெண்ணம், ஆதரவு, உறுதிப்பாட்டுக்கான வாய்ப்புகளைத் தருவார்.',
-  ],
-  love: [
-    'Jupiter brings warmth and sincerity to romance: a good time for honest talks and commitment.',
-    'గురుడు ప్రేమకు ఆప్యాయత, నిజాయితీని తెస్తాడు; మనసు విప్పి మాట్లాడటానికి, నిబద్ధతకు మంచి సమయం.',
-    'गुरु प्रेम में गर्मजोशी और सच्चाई लाते हैं; खुलकर बात करने और प्रतिबद्धता का अच्छा समय।',
-    'குரு காதலுக்கு அன்பையும் நேர்மையையும் தருவார்; மனம்விட்டுப் பேசவும் உறுதி கொள்ளவும் நல்ல நேரம்.',
-  ],
-};
-
-export const MAHA_RULES: Row = [
-  'Your {maha} Mahadasha runs all year, and {maha} rules your {house} ({topic}), so this area stays in focus.',
-  'మీ {maha} మహాదశ సంవత్సరమంతా నడుస్తుంది; {maha} మీ {house} ({topic}) అధిపతి కాబట్టి ఈ రంగం ప్రధానంగా ఉంటుంది.',
-  'आपकी {maha} महादशा पूरे वर्ष चलती है और {maha} आपके {house} ({topic}) के स्वामी हैं, इसलिए यह क्षेत्र केंद्र में रहता है।',
-  'உங்கள் {maha} மகா தசை ஆண்டு முழுவதும் நடக்கிறது; {maha} உங்கள் {house} ({topic}) அதிபதி என்பதால் இந்தப் பகுதி முன்னிலையில் இருக்கும்.',
-];
-export const ANTAR_RULES: Row = [
-  'From {from} to {to} your {antar} sub-period runs. {antar} rules your {house} ({topic}), so this area comes to the front then.',
-  '{from} నుండి {to} వరకు మీ {antar} అంతర్దశ నడుస్తుంది; {antar} మీ {house} ({topic}) అధిపతి కాబట్టి ఆ సమయంలో ఈ రంగం ముందుకు వస్తుంది.',
-  '{from} से {to} तक आपकी {antar} अंतर्दशा चलती है; {antar} आपके {house} ({topic}) के स्वामी हैं, इसलिए तब यह क्षेत्र सामने आता है।',
-  '{from} முதல் {to} வரை உங்கள் {antar} புத்தி நடக்கிறது; {antar} உங்கள் {house} ({topic}) அதிபதி என்பதால் அப்போது இந்தப் பகுதி முன்னே வரும்.',
-];
-export const DASHA_PLAIN: Row = [
-  'Your {maha} Mahadasha runs all year. {maha} does not rule a house of this area, so it acts through its own nature.',
-  'మీ {maha} మహాదశ సంవత్సరమంతా నడుస్తుంది; ఈ రంగపు భావానికి {maha} అధిపతి కాడు, కాబట్టి తన స్వభావంతో పనిచేస్తాడు.',
-  'आपकी {maha} महादशा पूरे वर्ष चलती है; {maha} इस क्षेत्र के किसी भाव के स्वामी नहीं हैं, इसलिए अपने स्वभाव से काम करते हैं।',
-  'உங்கள் {maha} மகா தசை ஆண்டு முழுவதும் நடக்கிறது; இந்தப் பகுதியின் பாவத்திற்கு {maha} அதிபதி அல்ல, ஆகவே தன் இயல்பால் செயல்படுவார்.',
-];
-export const NODE_HIT: Record<'rahu' | 'ketu', Row> = {
-  rahu: [
-    'Rahu sits in your {house} ({topic}) until {until}: expect new ideas, unusual events and some restlessness here.',
-    '{until} వరకు రాహువు మీ {house} ({topic})లో ఉన్నాడు; కొత్త ఆలోచనలు, అసాధారణ సంఘటనలు, కొంత చంచలత్వం ఉండవచ్చు.',
-    '{until} तक राहु आपके {house} ({topic}) में है: नए विचार, असामान्य घटनाएँ और कुछ बेचैनी संभव है।',
-    '{until} வரை ராகு உங்கள் {house} ({topic})-இல் இருக்கிறார்: புதிய எண்ணங்கள், வழக்கத்திற்கு மாறான நிகழ்வுகள், சிறிது அமைதியின்மை இருக்கலாம்.',
-  ],
-  ketu: [
-    'Ketu sits in your {house} ({topic}) until {until}: expect detachment, simplicity and a need to look inward here.',
-    '{until} వరకు కేతువు మీ {house} ({topic})లో ఉన్నాడు; నిర్లిప్తత, సరళత, అంతర్ముఖత కనిపించవచ్చు.',
-    '{until} तक केतु आपके {house} ({topic}) में है: वैराग्य, सादगी और भीतर झाँकने की ज़रूरत महसूस हो सकती है।',
-    '{until} வரை கேது உங்கள் {house} ({topic})-இல் இருக்கிறார்: பற்றின்மை, எளிமை, உள்நோக்கிப் பார்க்கும் தேவை இருக்கலாம்.',
-  ],
-};
-/** Career only: the Sun passes through the tenth house for about a month. */
-export const SUN_TENTH: Row = [
-  'The Sun, the significator of authority, passes through your {house} ({topic}) from {from} to {to}: the best stretch of the year to be seen and recognised.',
-  'అధికార కారకుడైన సూర్యుడు {from} నుండి {to} వరకు మీ {house} ({topic}) గుండా సంచరిస్తాడు; గుర్తింపు పొందడానికి ఏడాదిలో ఉత్తమ కాలం.',
-  'अधिकार के कारक सूर्य {from} से {to} तक आपके {house} ({topic}) से गुज़रते हैं: पहचान पाने का वर्ष का सबसे अच्छा समय।',
-  'அதிகார காரகரான சூரியன் {from} முதல் {to} வரை உங்கள் {house} ({topic}) வழியாகச் செல்கிறார்: அங்கீகாரம் பெற ஆண்டின் சிறந்த காலம்.',
-];
-
 // ── guidance ────────────────────────────────────────────────────────
 
 export const GUIDE_COND: Record<OutlookCategory, Record<'strong' | 'hard', Row>> = {
@@ -337,6 +213,14 @@ export const BLOCK_TITLE = {
   timing: ['How 2027 plays out', '2027లో ఎలా సాగుతుంది', '2027 में क्या होगा', '2027-ல் எப்படி நடக்கும்'] as Row,
   guidance: ['What to do about it', 'ఏం చేయాలి', 'आप क्या करें', 'என்ன செய்யலாம்'] as Row,
 };
+
+/** The reader chose "everything on your mind" (a general plan): the same advice without quoting a sub-question. {act} {pause} */
+export const GUIDE_GENERAL: Row = [
+  'Treat {act} as your best windows for moving ahead, and use {pause} to prepare and review.',
+  '{act}ను ముందుకు సాగడానికి మీ ఉత్తమ కాలాలుగా భావించండి, {pause}ను సిద్ధత, సమీక్షకు వాడుకోండి.',
+  '{act} को आगे बढ़ने के लिए अपने सबसे अच्छे समय मानें और {pause} को तैयारी व समीक्षा के लिए रखें।',
+  '{act}-ஐ முன்னேறுவதற்கான உங்கள் சிறந்த காலங்களாகக் கொள்ளுங்கள், {pause}-ஐ தயாரிப்புக்கும் மறுஆய்வுக்கும் பயன்படுத்துங்கள்.',
+];
 
 /** The chosen question shapes the focus area's guidance. {label} {act} {pause} */
 export const GUIDE_FOCUS: Row = [

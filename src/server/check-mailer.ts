@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { createApp } from './index';
 import { loadPaymentsConfig, type FetchLike } from './payments';
 import {
-  EMAIL_ATTACHMENT_NAME, EMAIL_CLOSING, EMAIL_SUBJECT, buildReportEmail, createMailer, createSentGuard, esc, loadMailerConfig, validEmail,
+  attachmentName, EMAIL_CLOSING, EMAIL_SUBJECT, buildReportEmail, createMailer, createSentGuard, esc, loadMailerConfig, validEmail,
   type MailMessage, type Transport,
 } from '../lib/mailer';
 
@@ -61,7 +61,7 @@ const pdfBytes = Buffer.from('%PDF-1.4 fake');
   await m.sendReport({ to: 'buyer@example.com', name: 'Ravi', lang: 'en', access: { kind: 'order', orderId: 'TAK_1' }, pdf: pdfBytes, supportEmail: 'help@example.com' });
   const one = sent[0];
   check('one message: from the Gmail account, to the buyer, reply-to support', sent.length === 1 && one?.from === '"Tara Astro Kundli" <shop@gmail.com>' && one.to === 'buyer@example.com' && one.replyTo === 'help@example.com');
-  check('the PDF is attached as 2027-Panchangam-Report.pdf', one?.attachments.length === 1 && one.attachments[0]?.filename === '2027-Panchangam-Report.pdf' && EMAIL_ATTACHMENT_NAME === '2027-Panchangam-Report.pdf' && one.attachments[0].contentType === 'application/pdf' && one.attachments[0].content === pdfBytes);
+  check('the PDF is attached as Ravi_My2027_TaraAstroKundli_EN.pdf', one?.attachments.length === 1 && one.attachments[0]?.filename === 'Ravi_My2027_TaraAstroKundli_EN.pdf' && attachmentName('Ravi', 'en') === 'Ravi_My2027_TaraAstroKundli_EN.pdf' && one.attachments[0].contentType === 'application/pdf' && one.attachments[0].content === pdfBytes);
   check('the app password is not in the message', !JSON.stringify(one).includes('secret'));
   check('a bad recipient is refused before anything is sent', await m.sendReport({ to: 'a@b.co,c@d.co', name: 'X', lang: 'en', access: { kind: 'launch' }, pdf: pdfBytes }).then(() => false, () => true) && sent.length === 1);
 }
@@ -142,7 +142,7 @@ const waitFor = async (f: () => boolean, ms = 3000): Promise<boolean> => { for (
   check('launch: the email arrives afterwards with the same PDF attached', await waitFor(() => sentMail.length === 1));
   slowMs = 0;
   const m = sentMail[0];
-  check('launch: subject, recipient, attachment and confirmation', m?.subject === EMAIL_SUBJECT && m.to === 'Buyer@Example.com' && m.attachments[0]?.filename === '2027-Panchangam-Report.pdf' && Buffer.compare(Buffer.from(m.attachments[0]!.content), first.buf) === 0 && m.html.includes('Free launch access') && m.html.includes('Namaste Test Person') && m.replyTo === 'help@example.com');
+  check('launch: subject, recipient, attachment and confirmation', m?.subject === EMAIL_SUBJECT && m.to === 'Buyer@Example.com' && m.attachments[0]?.filename === 'Test_My2027_TaraAstroKundli_EN.pdf' && Buffer.compare(Buffer.from(m.attachments[0]!.content), first.buf) === 0 && m.html.includes('Free launch access') && m.html.includes('Namaste Test Person') && m.replyTo === 'help@example.com');
   const again = await post(app.base, '/api/report', withMail('buyer@example.com'));
   await sleep(300);
   check('launch: asking again (page refresh) does not send a second email', again.status === 200 && sentMail.length === 1);

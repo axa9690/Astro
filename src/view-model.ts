@@ -40,6 +40,7 @@ import {
   type Labels,
 } from './i18n';
 import {
+  NOTE_BREAK,
   PLANET_KEYS,
   SIGN_KEYS,
   type ChartStyle,
@@ -50,8 +51,22 @@ import {
   type ReportData,
 } from './types/report';
 
-/** Pages in the finished report. The generator fails if the PDF has a different count. */
-export const TOTAL_PAGES = 7;
+/** Most pages a report can have: 8 for readers aged 21 and over (love gets its own page), 7 under 21. */
+export const TOTAL_PAGES = 8;
+/** Pages in a finished report. The generator fails if the PDF has a different count. */
+export const pageCountFor = (adult: boolean): number => (adult ? TOTAL_PAGES : TOTAL_PAGES - 1);
+/** Page numbers of the movable pages: 4 work, 5 health + relationships, 6 love + at-a-glance (adults only), then months and the closing page. */
+export interface PageMap {
+  work: number;
+  life: number;
+  love: number | null;
+  months: number;
+  last: number;
+  total: number;
+}
+/** Pages this reader's report will have (love has its own page from age 21). */
+export const expectedPageCount = (data: ReportData, asOf?: string): number => pageCountFor(isAdult(data.person.birth.date, asOf ?? todayIso()));
+export const pagesFor = (adult: boolean): PageMap => ({ work: 4, life: 5, love: adult ? 6 : null, months: adult ? 7 : 6, last: adult ? 8 : 7, total: pageCountFor(adult) });
 
 // ───────────────────────── View-model types ─────────────────────────
 
@@ -97,6 +112,8 @@ export interface DeepDiveView {
   answer: string;
   act: string;
   pause: string;
+  /** Show the two "best time / pause" boxes. Dropped first on a tight closing page: the second step repeats the same months. */
+  showWhen: boolean;
   steps: string[];
 }
 
@@ -111,8 +128,7 @@ export interface OutlookCard {
   key: OutlookCategory;
   title: string;
   accent: string;
-  /** Natal foundation, 2027 timing and practical guidance, each a short list of sentences. */
-  foundation: string[];
+  /** 2027 timing and practical guidance (3-5 action bullets), in plain words. */
   timing: string[];
   guidance: string[];
   relief: string;
@@ -141,6 +157,8 @@ export interface ViewModel {
   lineHeight: number;
   proseScale: number;
   totalPages: number;
+  /** Page numbers of the movable pages (love and the month notes shift by one for readers under 21). */
+  pg: PageMap;
   labels: Labels;
   om: string;
   blessing: { gurubhyo: string; slokaLines: readonly string[] };
@@ -158,6 +176,8 @@ export interface ViewModel {
   monthNotes: { month: string; parts: NotePart[]; key: boolean }[];
   /** Null when the person is under 21: the whole section is then left out. */
   love: OutlookCard | null;
+  /** Page 6 (adults): the best months of every area on one card. */
+  atGlance: { title: string; note: string; rows: { title: string; accent: string; months: string[]; none: string }[] } | null;
   cover: {
     banner: string;
     title: string;
@@ -241,6 +261,8 @@ export interface BuildOptions {
 
 export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions): ViewModel {
   const labels = labelsFor(lang);
+  const showLove = isAdult(data.person.birth.date, opts.asOf ?? todayIso());
+  const pg = pagesFor(showLove);
   const name = data.person.name[lang];
 
   const lagnaIdx = signIndex(data.chart.lagnaLongitude);
@@ -385,44 +407,57 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
         answer: dd.answer[lang],
         act: dd.act[lang],
         pause: dd.pause[lang],
+        showWhen: (opts.compact?.[pg.last] ?? 0) < 1,
         steps: dd.steps.map((x) => x[lang]),
       }
     : null;
   const nodesDasha = { nodes: data.facts?.nodes[lang] ?? '', dasha: data.facts?.dasha[lang] ?? '' };
 
   // ── Outlook cards ──
-  // Pages with three cards keep the two most important lines of each block; pages with two keep them all.
-  // Telugu and Tamil run longer than English at the same size, so they keep fewer lines per block.
-  // The generator raises `compact` one step at a time while a page would clip; each step removes a few lines.
+  // Each card keeps up to 4 timing lines and 5 action bullets (3 and 4 in Telugu and Tamil, which run longer at the same size).
+  // The generator raises `compact` one step at a time while a page would clip; each step removes a line or two,
+  // never below 1 timing line and 3 action bullets.
   const tight = lang === 'te' || lang === 'ta';
-  const outlook = (key: OutlookCategory, short = false): OutlookCard => {
-    const level = opts.compact?.[short || key === 'health' || key === 'relationships' ? 5 : 4] ?? 0;
+  const outlook = (key: OutlookCategory): OutlookCard => {
+    const page = key === 'career' || key === 'finances' ? pg.work : key === 'love' ? pg.love ?? pg.life : pg.life;
+    const level = opts.compact?.[page] ?? 0;
     const p = data.predictions[key];
-    // Lines kept per block: [foundation, timing, guidance] for a full card and for a short card (page 5 with three cards).
-    const base: readonly [number, number, number] = short ? (key === 'love' ? [1, 1, 1] : [tight ? 1 : 2, tight ? 1 : 2, 1]) : [3, 3, tight ? 1 : 2];
-    const steps: readonly (readonly [number, number, number])[] = [[0, 0, 1], [0, 1, 1], [1, 1, 1], [1, 2, 1], [2, 2, 1], [2, 2, 1]]; // cumulative removals
-    const removed = steps[Math.min(level, steps.length) - 1];
-    const keep = (i: 0 | 1 | 2): number => Math.max(i === 1 && short ? 0 : 1, base[i] - (removed ? removed[i] : 0));
+    const base = { timing: tight ? 3 : 4, guidance: tight ? 4 : 5 };
+    const steps: readonly (readonly [number, number])[] = [[0, 1], [1, 1], [1, 2], [2, 2], [2, 2], [2, 2]]; // cumulative removals [timing, guidance]
+    const removed = steps[Math.min(level, steps.length) - 1] ?? [0, 0];
     const lines = (list: readonly LocalizedText[] | undefined, n: number): string[] => (list ?? []).slice(0, n).map((x) => x[lang]);
     return {
       key,
       title: labels[key],
       accent: CATEGORY_ACCENT[key],
-      foundation: lines(p.insight?.foundation, keep(0)),
-      timing: lines(p.insight?.timing, keep(1)),
-      guidance: lines(p.insight?.guidance, keep(2)),
-      relief: short || level >= 5 ? '' : p.relief?.[lang] ?? '',
+      timing: lines(p.insight?.timing, Math.max(1, base.timing - removed[0])),
+      guidance: lines(p.insight?.guidance, Math.max(3, base.guidance - removed[1])),
+      relief: level >= 5 ? '' : p.relief?.[lang] ?? '',
       summary: p.summary[lang],
       bestMonthsLabel: labels.bestMonths,
-      months: short && level >= 2 ? [] : p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
+      months: p.monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
       cautionLabel: labels.caution,
       caution: p.caution[lang],
       forYou: data.personal && (data.personal.focus === key || data.personal.second === key || (data.personal.second === 'all' && data.personal.focus !== key)) ? labels.forYou : '',
     };
   };
+  /** Page 6 (adults): the strongest months of every area, from the same ratings that drive the cards. */
+  const atGlance = showLove
+    ? {
+        title: labels.glanceTitle,
+        note: labels.glanceNote,
+        rows: (['career', 'finances', 'health', 'relationships', 'love'] as const).map((key) => ({
+          title: labels[key],
+          accent: CATEGORY_ACCENT[key],
+          months: data.predictions[key].monthly.flatMap((r, i) => (r >= 4 ? [monthName(i + 1, lang)] : [])),
+          none: labels.glanceNone,
+        })),
+      }
+    : null;
 
   // ── Remedies / lucky / dates ──
-  const remedies: RemedyItem[] = data.remedies.map((r) => ({
+  // Closing page, tight: level 1 drops the deep dive's two timing boxes, level 2 keeps the two most important remedies. Dates and the disclaimer are never cut.
+  const remedies: RemedyItem[] = data.remedies.slice(0, (opts.compact?.[pg.last] ?? 0) >= 2 ? 2 : undefined).map((r) => ({
     chip: abbr(r.planet),
     color: PLANET_COLORS[r.planet],
     planet: planetName(r.planet, lang),
@@ -449,7 +484,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     title,
     rows: data.muhurtham
       .filter((m) => m.purpose === purpose)
-      .slice(0, tight || (opts.compact?.[7] ?? 0) >= 1 ? 2 : 3)
+      .slice(0, 3) // always 3 per purpose (12 dates): the website promises 12, so a tight page trims other text, never dates
       .map((m) => {
         const d = parseIsoDate(m.date);
         return {
@@ -484,7 +519,6 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
   };
 
   // ── 12-month strip and notes ──
-  const showLove = isAdult(data.person.birth.date, opts.asOf ?? todayIso());
   const stripCategories: OutlookCategory[] = ['career', 'finances', 'health', 'relationships', ...(showLove ? (['love'] as const) : [])];
   const keyMonth = data.personal?.keyMonth ?? null;
   const strip = {
@@ -497,8 +531,14 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     })),
     legend: ([1, 2, 3, 4, 5] as const).map((n) => ({ n, color: heat(n) })),
   };
+  // Each month is 4 sentences. On a tight page (Telugu and Tamil run longest) the second area sentence goes first, then the
+  // detail after the colon of the first sentence; a month always keeps at least 3 sentences.
+  const noteLevel = opts.compact?.[pg.months] ?? 0;
   const monthNotes = data.monthThemes.map((theme, i) => {
-    return { month: monthLongName(i + 1, lang), parts: noteParts(theme[lang]), key: keyMonth === i + 1 };
+    let sentences = theme[lang].split(NOTE_BREAK);
+    if (noteLevel >= 1 && sentences.length > 3) sentences = sentences.filter((_, k) => k !== 1);
+    if (noteLevel >= 2 && sentences[0]) sentences = [sentences[0].replace(/:\s.*$/, '.'), ...sentences.slice(1)];
+    return { month: monthLongName(i + 1, lang), parts: noteParts(sentences.join(' ')), key: keyMonth === i + 1 };
   });
 
   return {
@@ -508,14 +548,16 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     fontStack: opts.fonts.stack,
     lineHeight: opts.fonts.lineHeight,
     proseScale: opts.fonts.proseScale,
-    totalPages: TOTAL_PAGES,
+    totalPages: pg.total,
+    pg,
     labels,
     om: OM,
     blessing: BLESSING,
     glance,
     strip,
     monthNotes,
-    love: showLove ? outlook('love', true) : null,
+    love: showLove ? outlook('love') : null,
+    atGlance,
     cover,
     profile,
     chart,
@@ -525,7 +567,7 @@ export function buildViewModel(data: ReportData, lang: Lang, opts: BuildOptions)
     nodesDasha,
     deep,
     outlookWork: [outlook('career'), outlook('finances')],
-    outlookLife: [outlook('health', showLove), outlook('relationships', showLove)],
+    outlookLife: [outlook('health'), outlook('relationships')],
     remedies,
     lucky,
     muhurtham,

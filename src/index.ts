@@ -12,7 +12,7 @@ import { validateReport, type Lang, type ReportData } from './types/report';
 
 export { generateReportPdf, launchBrowser, renderHtml } from './generate-pdf';
 export type { RenderOptions, RenderResult } from './generate-pdf';
-export { buildViewModel, TOTAL_PAGES } from './view-model';
+export { buildViewModel, expectedPageCount, pageCountFor, TOTAL_PAGES } from './view-model';
 export { LANGS, validateReport } from './types/report';
 export type * from './types/report';
 export { ADULT_AGE, isAdult } from './astro';

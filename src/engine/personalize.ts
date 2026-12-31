@@ -276,7 +276,16 @@ const SCRIPT: Record<Lang, RegExp> = { en: /\p{Script=Latin}/u, te: /\p{Script=T
 const MINOR_WORDS = /romanc|romantic|dating|intimac|sexual|boyfriend|girlfriend|lover\b/i;
 
 /** Returns a reason the text is not acceptable, or null when it is. */
-export function checkText(text: unknown, o: { lang: Lang; max: number; allowedNumbers: Set<string>; adult: boolean; markers?: boolean }): string | null {
+/** Pages 4-6 are plain English (or te/hi/ta): a reply that names a planet, sign, star, house or dasha is rejected. */
+const JARGON_EN = /\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|house|houses|dasha|mahadasha|antardasha|nakshatra|rashi|lagna|zodiac|retrograde|transit|sankranti|ugadi|shivaratri|purnima|pournami|amavasya)\b/i;
+function jargonIn(body: string, lang: Lang): string | null {
+  if (JARGON_EN.test(body)) return 'technical jargon';
+  const words = body.split(/[\s,.;:!?()"“”–\-।]+/).filter(Boolean);
+  const names = [...Object.values(PLANET_NAMES), ...Object.values(SIGN_NAMES)].map((n) => n[lang]).filter((n) => n.length >= 3 && !n.includes(' '));
+  return lang !== 'en' && names.some((n) => words.some((w) => w.startsWith(n))) ? 'technical jargon' : null;
+}
+
+export function checkText(text: unknown, o: { lang: Lang; max: number; allowedNumbers: Set<string>; adult: boolean; markers?: boolean; technical?: boolean }): string | null {
   if (typeof text !== 'string') return 'not a string';
   const t = text.trim();
   if (t.length < 20) return 'too short';
@@ -291,7 +300,7 @@ export function checkText(text: unknown, o: { lang: Lang; max: number; allowedNu
   if (letters.length === 0 || inScript / letters.length < (o.lang === 'en' ? 0.9 : 0.5)) return `not ${LANGUAGE_NAME[o.lang]}`;
   for (const n of body.match(/\d+/g) ?? []) if (!o.allowedNumbers.has(String(Number(n)))) return `number ${n} is not in the facts`;
   if (!o.adult && o.lang === 'en' && MINOR_WORDS.test(body)) return 'romantic wording for under-21';
-  return null;
+  return o.technical ? null : jargonIn(body, o.lang);
 }
 
 const numbersIn = (x: unknown): Set<string> => new Set((JSON.stringify(x).match(/\d+/g) ?? []).map((n) => String(Number(n))));
@@ -348,7 +357,8 @@ export async function personalizeReport(data: ReportData, lang: Lang, opts: Pers
       const allowed = numbersIn(facts.areas[cat]);
       for (const n of numbersIn(facts.chart)) allowed.add(n);
       const ok = (text: unknown, max: number, label: string): string | null => {
-        const why = checkText(text, { lang, max, allowedNumbers: allowed, adult: facts.adult });
+        // The natal foundation is never printed, so it may stay technical; every printed block must be plain.
+        const why = checkText(text, { lang, max, allowedNumbers: allowed, adult: facts.adult, technical: label.startsWith('foundation') });
         if (why) report.notes.push(`${cat}.${label}: ${why}`);
         return why ? null : (text as string).trim();
       };

@@ -111,7 +111,7 @@ for (const lang of LANGS) {
   check(`teaser ${lang}: the locked detail sentences are short (longest ${longest} characters, limit 135)`, longest <= 135, String(longest));
 }
 const base = summarize(samples[0]!, 'en');
-check('teaser en: unchanged wording', /^Your strongest career and work window opens in /.test(base.teaser.strongest.headline) && base.teaser.inside.headline === 'Inside your full 7-page report');
+check('teaser en: unchanged wording', /^Your strongest career and work window opens in /.test(base.teaser.strongest.headline) && base.teaser.inside.headline === 'Inside your full report');
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll language checks passed.');
 process.exit(failed ? 1 : 0);

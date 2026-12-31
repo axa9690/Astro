@@ -216,7 +216,7 @@ const call = async (base: string, method: string, path: string, body?: unknown, 
   // one real PDF through the gate
   const pdf = await fetch(`${base}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.8.8.8' }, body: JSON.stringify({ ...details, accessToken: viaCoupon.json['token'] }) });
   const buf = Buffer.from(await pdf.arrayBuffer());
-  check('gate: a PDF is produced with access', pdf.status === 200 && buf.subarray(0, 4).toString() === '%PDF' && (pdf.headers.get('content-disposition') ?? '').includes('Tara-Astro-Kundli-2027-en.pdf'));
+  check('gate: a PDF is produced with access', pdf.status === 200 && buf.subarray(0, 4).toString() === '%PDF' && (pdf.headers.get('content-disposition') ?? '').includes('filename="Test_My2027_TaraAstroKundli_EN.pdf"'));
 
   // webhook
   const hookBody = JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: orderId, order_amount: 99 }, payment: { payment_status: 'SUCCESS', payment_amount: 99 } } });

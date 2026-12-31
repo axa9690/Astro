@@ -225,7 +225,7 @@ for (const lang of LANGS) {
   const file = await dl;
   const last = sent.filter((s) => s.url === '/api/create-order' || s.url === '/api/report');
   check('the download request carries the chosen language', last.at(-1)?.url === '/api/report' && last.at(-1)?.language === 'te' && last.some((s) => s.url === '/api/create-order' && s.language === 'te'), JSON.stringify(last));
-  check('the file name carries the language', file.suggestedFilename() === 'Tara-Astro-Kundli-2027-te.pdf', file.suggestedFilename());
+  check('the file name carries the language', file.suggestedFilename() === 'Test_My2027_TaraAstroKundli_TE.pdf', file.suggestedFilename());
   await ctx.close();
 }
 

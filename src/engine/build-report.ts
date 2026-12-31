@@ -20,26 +20,28 @@ import {
   type ReportData,
   type SlowPlanetTransit,
   type TransitSegment,
-  type Weekday,
 } from '../types/report';
 import { rashiPhalaFor } from './rashi-phala';
 import {
-  AREA, CAUTION, EFFECT, JUPITER_CLASS, lt, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
-  SUMMARY, TIMING, tierOf, YEAR_THEME, type Class3,
+  AREA, EFFECT, JUPITER_CLASS, lt, PLANET_SENTENCE, POINT_TITLES, SATURN_CLASS,
+  TIMING, tierOf, YEAR_THEME, type Class3,
 } from './content';
 import { detectChartStyle } from './chart-style';
 import { dashaForYear } from './dasha';
 import { areaInsight } from './area-insight';
 import { monthEvents } from './calendar';
-import { areaRelief, deepDive, monthNotes, monthRanges, yearFacts, type FactsInput } from './facts';
+import { areaRelief, deepDive, monthNotes, monthRanges, singleMonth, yearFacts, type FactsInput } from './facts';
 import { muhurthamFor } from './muhurtham';
 import {
   lagnaLongitude, lahiriAyanamsa, positionOf, signIngresses, timezoneLabel, tzOffsetMs, zonedToUtc,
 } from './ephemeris';
-import { DIRECTION, FESTIVALS, GEMSTONE, LUCKY_COLOR, LUCKY_NUMBER, REMEDY, REMEDY_WEEKDAY, SANKRANTI_LABEL } from './lore';
+import { FESTIVALS, REMEDY, REMEDY_WEEKDAY, SANKRANTI_LABEL } from './lore';
+import { luckyProfile } from './lucky';
 import { birthPanchangam, masaIndexAt, sunriseNear, tithiNumber, vedicWeekday } from './panchang';
 import { monthlyRatings, monthSample, scoreAt, yearRating, type DashaAt } from './predict';
 import * as P from './content-personal';
+import * as R from './content-results';
+import * as PL from './content-plain';
 
 export const REPORT_YEAR = 2027 as const;
 
@@ -272,7 +274,6 @@ export function buildReport(input: PersonInput): ReportData {
   for (const cat of cats) {
     const monthly = monthlyRatings(cat, REPORT_YEAR, natal, dashaAt);
     const rating = yearRating(monthly);
-    const tier = tierOf(rating);
     const src = primary[cat] === 'saturn' ? sat : jup;
     const planet: PlanetKey = primary[cat];
     const best = monthly.flatMap((r, i) => (r >= 4 ? [i + 1] : []));
@@ -284,12 +285,13 @@ export function buildReport(input: PersonInput): ReportData {
     // The planetary cause behind this person's weakest month, if there is a real dip with a negative cause.
     const dipReasons = monthly[lowest - 1]! <= 3 ? scoreAt(cat, monthSample(REPORT_YEAR, lowest - 1), natal, dashaAt).reasons.filter((r) => r.delta < 0).sort((a, b) => a.delta - b.delta) : [];
     const dip = dipReasons[0];
-    const causeKey = dip && dip.key in P.CAUTION_CAUSE ? (dip.key as keyof typeof P.CAUTION_CAUSE) : null;
+    const causeKey = dip && dip.key in R.NATURE_OF ? (dip.key as R.CauseKey) : null;
 
     predictions[cat] = {
       rating,
       summary: all((l) => {
-        const base = SUMMARY[cat][tier][idx(l)] as string;
+        const tier = rating >= 4 ? 'high' : rating === 3 ? 'mid' : 'low';
+        const base = `${R.RESULT[cat][rating][idx(l)] as string} ${PL.RESULT_TAIL[cat][tier][idx(l)] as string}`;
         return best.length ? `${base} ${fillText(P.SUMMARY_WINDOW[worst.length ? 'both' : 'bestOnly'][idx(l)] as string, { months: monthRanges(best, l), pause: monthRanges(worst, l) })}` : base;
       }),
       points: [
@@ -307,20 +309,15 @@ export function buildReport(input: PersonInput): ReportData {
         {
           title: all((l) => POINT_TITLES.timing[idx(l)] as string),
           text: all((l) =>
-            (best.length ? fillText(TIMING.best[idx(l)] as string, { list: monthList(best, l) }) : (TIMING.none[idx(l)] as string)) +
-            (worst.length ? fillText(TIMING.slow[idx(l)] as string, { list: monthList(worst, l) }) : ''),
+            (best.length ? singleMonth(fillText(TIMING.best[idx(l)] as string, { list: monthList(best, l) }), l, best.length) : (TIMING.none[idx(l)] as string)) +
+            (worst.length ? singleMonth(fillText(TIMING.slow[idx(l)] as string, { list: monthList(worst, l) }), l, worst.length) : ''),
           ),
         },
       ],
+      // Positive and practical: what to do to protect momentum around the weakest month. No planet is named.
       caution: all((l) => {
-        const base = CAUTION[cat][idx(l)] as string;
-        if (!causeKey) return base;
-        const cause = fillText(P.CAUTION_CAUSE[causeKey][idx(l)] as string, {
-          area: AREA[cat][idx(l)] as string,
-          month: monthLongName(lowest, l),
-          antar: dip?.planet ? PLANET_NAMES[dip.planet][l] : '',
-        });
-        return `${cause} ${base}`;
+        if (!causeKey) return (rating >= 4 ? PL.WATCH_CALM[cat] : PL.WATCH_BASE[cat])[idx(l)] as string;
+        return fillText(PL.WATCH[cat][R.NATURE_OF[causeKey]][idx(l)] as string, { month: monthLongName(lowest, l) });
       }),
       monthly,
     };
@@ -362,7 +359,6 @@ export function buildReport(input: PersonInput): ReportData {
   // ── Remedies ──
   const natalSignOf = (p: PlanetKey): number => Math.floor(planets.find((x) => x.planet === p)!.longitude / 30);
   const lagnaLord = signLord(lagnaSign);
-  const moonLord = signLord(moonSign);
   const ordered: PlanetKey[] = [dasha.mahadasha, dashaAt(YEAR_START).antar];
   if (sat.cls !== 'support') ordered.push('saturn');
   for (const p of PLANET_KEYS) if (dignityOf(p, natalSignOf(p)) === 'debilitated') ordered.push(p);
@@ -371,14 +367,7 @@ export function buildReport(input: PersonInput): ReportData {
   const remedies = remedyPlanets.map((planet) => ({ planet, weekday: REMEDY_WEEKDAY[planet], text: lt(REMEDY[planet]) }));
 
   // ── Lucky profile ──
-  const luckyPlanets = [...new Set<PlanetKey>([lagnaLord, moonLord, 'jupiter', 'venus', 'mercury'])].slice(0, 3);
-  const lucky = {
-    weekdays: [...new Set<Weekday>(luckyPlanets.map((p) => REMEDY_WEEKDAY[p]))].sort(),
-    numbers: [...new Set(luckyPlanets.map((p) => LUCKY_NUMBER[p]))].sort((a, b) => a - b),
-    colors: luckyPlanets.map((p) => ({ name: lt(LUCKY_COLOR[p].name), hex: LUCKY_COLOR[p].hex })),
-    gemstone: lt(GEMSTONE[lagnaLord]),
-    direction: lt(DIRECTION[lagnaLord]),
-  };
+  const lucky = luckyProfile({ lagnaSign, moonSign, moonLongitude: moonLon });
 
   // ── Year info ──
   const ugadi = festivals.find((d) => d.label.en.startsWith('Ugadi'));

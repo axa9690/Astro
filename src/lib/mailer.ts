@@ -11,10 +11,12 @@ import nodemailer from 'nodemailer';
 import { createHash } from 'node:crypto';
 import type { Lang } from '../types/report';
 import { DISCLAIMER_EN, labelsFor } from '../i18n';
+import { reportFileName } from './filename';
 
 /** The exact subject and attachment name the business asked for. */
 export const EMAIL_SUBJECT = 'Your 2027 Panchangam Report is Ready — TaraAstroKundli';
-export const EMAIL_ATTACHMENT_NAME = '2027-Panchangam-Report.pdf';
+/** Attachment name of the report email: the same name the download gets, e.g. `Anand_My2027_TaraAstroKundli_EN.pdf` (see `reportFileName`). */
+export const attachmentName = reportFileName;
 export const EMAIL_CLOSING = 'Sarve jana Sukhino bavanthu';
 const BRAND = 'TaraAstroKundli';
 
@@ -82,7 +84,7 @@ export function buildReportEmail(input: ReportEmailInput): BuiltEmail {
   const name = greetingName(input.name);
   const language = LANG_NAME[input.lang];
   const confirm = confirmation(input.access);
-  const summary = 'Your personal 7-page report is made from your own birth chart. Inside you will find your birth panchangam, planets, the Saturn and Jupiter timeline, month-by-month notes, guidance for career, money, health and relationships, favourable dates (muhurtham) and simple remedies.';
+  const summary = 'Your personal report is made from your own birth chart. Inside you will find your birth panchangam, planets, the Saturn and Jupiter timeline, month-by-month notes, guidance for career, money, health and relationships, favourable dates (muhurtham) and simple remedies.';
   const attached = `Your report is attached to this email as a PDF (${language}).`;
   const again = 'If you cannot open the attachment, go back to the website and download it again with the same birth details.';
   const support = input.supportEmail && validEmail(input.supportEmail) ? input.supportEmail : '';
@@ -237,7 +239,7 @@ export function createMailer(cfg: MailerConfig | null, transport?: Transport): M
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
-        attachments: [{ filename: EMAIL_ATTACHMENT_NAME, content: args.pdf, contentType: 'application/pdf' }],
+        attachments: [{ filename: attachmentName(args.name, args.lang), content: args.pdf, contentType: 'application/pdf' }],
       });
     },
     async sendFeedback(input) {
